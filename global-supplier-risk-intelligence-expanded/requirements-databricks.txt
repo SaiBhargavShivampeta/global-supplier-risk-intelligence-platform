@@ -1,0 +1,2 @@
+# Installed on or provided by an appropriate Databricks Runtime
+pyspark>=3.4,<5

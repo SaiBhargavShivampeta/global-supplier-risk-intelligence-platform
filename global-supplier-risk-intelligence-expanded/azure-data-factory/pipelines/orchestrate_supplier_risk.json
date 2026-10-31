@@ -1,0 +1,77 @@
+{
+  "name": "pl_supplier_risk_orchestration",
+  "properties": {
+    "description": "Reference pipeline; configure linked services and actual target workspace",
+    "parameters": {
+      "sourceFolder": {
+        "type": "String",
+        "defaultValue": "supplier-landing"
+      }
+    },
+    "activities": [
+      {
+        "name": "CopySupplierOrdersToLanding",
+        "type": "Copy",
+        "dependsOn": [],
+        "typeProperties": {
+          "source": {
+            "type": "DelimitedTextSource"
+          },
+          "sink": {
+            "type": "DelimitedTextSink"
+          }
+        },
+        "inputs": [
+          {
+            "referenceName": "ds_supplier_input",
+            "type": "DatasetReference"
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "ds_bronze_orders",
+            "type": "DatasetReference"
+          }
+        ]
+      },
+      {
+        "name": "DatabricksSilverQuality",
+        "type": "DatabricksNotebook",
+        "dependsOn": [
+          {
+            "activity": "CopySupplierOrdersToLanding",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "linkedServiceName": {
+          "referenceName": "ls_databricks",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "notebookPath": "/Shared/supplier-risk/02_silver_quality"
+        }
+      },
+      {
+        "name": "DatabricksGoldMetrics",
+        "type": "DatabricksNotebook",
+        "dependsOn": [
+          {
+            "activity": "DatabricksSilverQuality",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "linkedServiceName": {
+          "referenceName": "ls_databricks",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "notebookPath": "/Shared/supplier-risk/03_gold_supplier_month"
+        }
+      }
+    ]
+  }
+}

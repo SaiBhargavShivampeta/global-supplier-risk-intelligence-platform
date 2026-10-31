@@ -1,0 +1,25 @@
+supplier_id,supplier_name,region,category,exposure_index
+1,Supplier 001,Middle East,Mechanical,0.588
+2,Supplier 002,LATAM,Logistics,0.616
+3,Supplier 003,LATAM,Logistics,0.648
+4,Supplier 004,Middle East,Raw Materials,0.207
+5,Supplier 005,APAC,Packaging,0.45
+6,Supplier 006,LATAM,Packaging,0.281
+7,Supplier 007,Middle East,Electronic Components,0.418
+8,Supplier 008,Europe,Mechanical,0.161
+9,Supplier 009,North America,Logistics,0.893
+10,Supplier 010,Europe,Packaging,0.261
+11,Supplier 011,Europe,Mechanical,0.644
+12,Supplier 012,Middle East,Mechanical,0.332
+13,Supplier 013,Middle East,Raw Materials,0.814
+14,Supplier 014,North America,Electronic Components,0.636
+15,Supplier 015,APAC,Logistics,0.191
+16,Supplier 016,Middle East,Logistics,0.79
+17,Supplier 017,North America,Packaging,0.874
+18,Supplier 018,LATAM,Packaging,0.839
+19,Supplier 019,North America,Raw Materials,0.559
+20,Supplier 020,APAC,Packaging,0.202
+21,Supplier 021,Middle East,Packaging,0.242
+22,Supplier 022,Europe,Mechanical,0.859
+23,Supplier 023,Europe,Packaging,0.544
+24,Supplier 024,Europe,Raw Materials,0.232

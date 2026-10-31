@@ -1,0 +1,13 @@
+// Create each measure separately in Power BI Desktop (Modeling > New measure).
+// FactOrders: one row per purchase order; DimSupplier: one row per supplier.
+Total Orders = COUNTROWS(FactOrders)
+Total Units = SUM(FactOrders[units_ordered])
+Defective Units = SUM(FactOrders[defective_units])
+Defect Rate % = DIVIDE([Defective Units], [Total Units], 0)
+Late Orders = SUM(FactOrders[late_flag])
+Late Delivery % = DIVIDE([Late Orders], [Total Orders], 0)
+On-Time Delivery % = 1 - [Late Delivery %]
+Total Spend = SUM(FactOrders[order_value_usd])
+Average Risk Score = AVERAGE(FactSupplierMonthly[risk_score])
+High-Risk Supplier Months = CALCULATE(COUNTROWS(FactSupplierMonthly), FactSupplierMonthly[risk_level] = "High")
+Supplier Count = DISTINCTCOUNT(DimSupplier[supplier_id])

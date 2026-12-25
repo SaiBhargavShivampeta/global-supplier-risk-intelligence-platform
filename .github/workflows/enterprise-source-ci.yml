@@ -1,0 +1,24 @@
+name: Enterprise source contracts
+on:
+  push:
+    paths:
+      - 'global-supplier-risk-intelligence-expanded/enterprise/**'
+      - '.github/workflows/enterprise-source-ci.yml'
+  pull_request:
+    paths:
+      - 'global-supplier-risk-intelligence-expanded/enterprise/**'
+      - '.github/workflows/enterprise-source-ci.yml'
+permissions:
+  contents: read
+jobs:
+  source-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: global-supplier-risk-intelligence-expanded/enterprise
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -v

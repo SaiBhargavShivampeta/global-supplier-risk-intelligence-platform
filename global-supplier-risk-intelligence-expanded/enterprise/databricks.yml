@@ -77,6 +77,17 @@ resources:
             base_parameters:
               catalog: ${var.catalog}
           timeout_seconds: 3600
+    incremental_logistics:
+      name: Supplier Risk Enterprise - incremental logistics
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: incremental_logistics
+          notebook_task:
+            notebook_path: ./notebooks/09_incremental_streaming_logistics.py
+            base_parameters:
+              catalog: ${var.catalog}
+          timeout_seconds: 3600
+          max_retries: 1
 targets:
   dev:
     default: true

@@ -1,4 +1,6 @@
-# Synthetic deployment review · 25 December 2026
+# Initial synthetic deployment review · 25 December 2026
+
+This records the streaming-only approval window before the full batch trial. See [native integration and benchmarks](batch_integration.md) for subsequent authorization, hosted CI and current results.
 
 **Decision — suitable for a supervised portfolio demo. Hold production release and automated supplier decisions.** [Architecture](architecture.md) · [Plan](implementation_plan.md) · [Recovery](release_runbook.md)
 

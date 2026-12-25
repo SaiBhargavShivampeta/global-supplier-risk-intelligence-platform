@@ -9,6 +9,29 @@ import verify_workspace as verify
 
 
 class GateTests(unittest.TestCase):
+    @patch.object(verify, "query")
+    @patch.object(verify, "cli")
+    def test_batch_requires_fresh_outputs_and_replay(self, cli, query):
+        tasks = [dict(task_key=key, state={"result_state": "SUCCESS"}) for key in
+                 ("bronze", "silver", "integrity", "gold", "features", "ml", "governance", "control_tower")]
+        tasks[0]["notebook_task"] = {"base_parameters": {"snapshot_id": "fixed"}}
+        cli.return_value = dict(job_id=493361735029289, state=dict(result_state="SUCCESS"),
+                                start_time=1, end_time=10, tasks=tasks)
+        audit = dict(snapshot_id="fixed", total_files="128", new_files="0", skipped_files="128",
+                     inserted_records="0", skipped_records="64213", expected_records="64213", status="SUCCESS")
+        scores = dict(scores="22", runs="1")
+        query.side_effect = [([audit], 1), ([scores], 1)]
+        with patch("builtins.print"):
+            verify.check_batch("test", 1)
+        for results in ([([audit], 1), ([], 1)], [([dict(audit, inserted_records="1")], 1)],
+                        [([audit, audit], 1)]):
+            query.side_effect = results
+            with self.assertRaises(ValueError):
+                verify.check_batch("test", 1)
+        tasks.pop()
+        with self.assertRaises(ValueError):
+            verify.check_batch("test", 1)
+
     def test_replay_requires_current_report(self):
         run = dict(start_time=8, end_time=12)
         report = [dict(stage=s, completed="10", stream_new_rows="0", cdf_new_rows="0",

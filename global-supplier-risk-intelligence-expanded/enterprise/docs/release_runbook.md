@@ -8,6 +8,8 @@ The existing private draft is linked in the enterprise README. Its monitoring da
 
 ## Operate as a job
 
+Consult [batch safeguards and recovery](batch_integration.md) before considering another run. A prior approval for a single invocation does not authorize a second refresh. Use the read-only verifier against the latest run ID to avoid rewriting data during troubleshooting.
+
 The bundle declares two jobs. The current dev plan creates duplicates of the native workflows. Keep deployment disabled until job ownership, snapshot pinning and a reviewed migration are agreed. Run validation and plan only. Existing jobs have separate concurrency limits, so check both histories before running either one.
 
 ## Model review and failure handling

@@ -32,6 +32,23 @@ def feature_drift(train, current):
     status="LOW_SAMPLE" if min(len(a),len(b))<30 else ("SHIFT_REVIEW" if psi>=.25 else "WATCH" if psi>=.1 else "STABLE")
     return psi,float(np.isnan(a).mean()),float(np.isnan(b).mean()),status
 
+def matches_source_run(version, run_id):
+    # Prefer the immutable run ID. A mutable tag must never override another run.
+    if version.run_id:
+        return version.run_id == run_id
+    tags = version.tags
+    if callable(tags):
+        tags = tags()
+    tags = tags or {}
+    if isinstance(tags, dict):
+        return tags.get("source_run_id") == run_id
+    # Some UC clients return a sequence of tag records instead of a mapping.
+    for tag in tags:
+        key, value = (tag["key"], tag["value"]) if isinstance(tag, dict) else (tag.key, tag.value)
+        if key == "source_run_id":
+            return value == run_id
+    return False
+
 def registry_state(version, reused):
     # A returned version number can still represent an incomplete artifact upload.
     if str(version.status) != "READY":
@@ -127,7 +144,9 @@ def run(spark,dbutils):
             if getattr(error, "error_code", None) != "RESOURCE_DOES_NOT_EXIST":
                 raise
             versions=[]
-        existing=next((v for v in versions if v.run_id==run_id or (v.tags or {}).get("source_run_id")==run_id),None)
+        existing=next((v for v in versions if matches_source_run(v, run_id)),None)
+        if existing is None and getattr(versions, "token", None):
+            raise ValueError("Incomplete registry search, skipping registration")
         if existing is not None:
             registered_version=str(existing.version)
             registry_status=registry_state(existing, True)

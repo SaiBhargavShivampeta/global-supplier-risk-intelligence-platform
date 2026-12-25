@@ -4,7 +4,7 @@ A synthetic enterprise procurement analytics and predictive-risk portfolio platf
 
 ## Quick start (existing workspace)
 
-Start with the [verified results and interview guide](docs/verification.md) and [architecture diagram](docs/architecture.md). The existing workspace has a [private dashboard draft](https://dbc-50ae020a-8523.cloud.databricks.com/dashboardsv3/01f2009df2ce16328d4ff636886d407d). Use the read-only checks first. Notebook 99 can replace governance tables.
+Start with the [native batch, hosted CI and benchmark results](docs/batch_integration.md), [business findings and interview guide](docs/verification.md) and [architecture diagram](docs/architecture.md). The [private dashboard draft](https://dbc-50ae020a-8523.cloud.databricks.com/dashboardsv3/01f2009df2ce16328d4ff636886d407d) uses existing tables. Use the read-only checks first. Notebook 99 can replace governance tables.
 
 ## Architecture and implementation
 
@@ -57,4 +57,4 @@ Generated source data must not be committed. It is never overwritten by the gene
 
 ## Verified live dataset (December 25, 2026)
 
-64,213 Bronze records, 64,070 accepted, 86 duplicates, 57 quarantined and 10,000 Gold order lines. Native streaming replay passed. Model registration, alert quality and the full batch workflow remain open. See the [release runbook](docs/release_runbook.md).
+64,213 Bronze records, 64,070 accepted, 86 duplicates, 57 quarantined and 10,000 Gold order lines. Native streaming replay and the full eight-task batch run passed. Model registration and alert quality remain open. See the [release runbook](docs/release_runbook.md).

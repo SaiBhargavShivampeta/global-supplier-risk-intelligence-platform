@@ -59,6 +59,39 @@ def check_run(run_id):
     return run
 
 
+def check_batch(warehouse, run_id):
+    """Bind the latest derived outputs to a specific replay of the fixed snapshot."""
+    import runpy
+    definition = runpy.run_path(str(ROOT / "notebooks/10_deploy_lakeflow_jobs.py"))
+    expected = {key for key, _ in definition["BATCH"]}
+    run = cli("jobs", "get-run", str(run_id))
+    tasks = {t["task_key"]: t for t in run["tasks"]}
+    if (run["job_id"] != 493361735029289 or run["state"].get("result_state") != "SUCCESS"
+            or set(tasks) != expected or len(run["tasks"]) != len(expected)
+            or any(t["state"].get("result_state") != "SUCCESS" for t in tasks.values())):
+        raise ValueError("Incomplete native batch run")
+    start, end = int(run["start_time"]), int(run["end_time"])
+    rows, _ = query(warehouse, f"""
+        SELECT snapshot_id, total_files, new_files, skipped_files, inserted_records,
+               skipped_records, expected_records, status
+        FROM workspace.enterprise_bronze.ingestion_runs
+        WHERE unix_millis(finished_at) BETWEEN {start} AND {end}""")
+    snapshot = tasks["bronze"]["notebook_task"]["base_parameters"]["snapshot_id"]
+    if not snapshot or rows != [dict(snapshot_id=snapshot, total_files="128", new_files="0",
+                                    skipped_files="128", inserted_records="0", skipped_records="64213",
+                                    expected_records="64213", status="SUCCESS")]:
+        raise ValueError("Bronze audit does not confirm a single zero-insert replay")
+    rows, _ = query(warehouse, f"""
+        SELECT count(*) AS scores, count(DISTINCT p.mlflow_run_id) AS runs
+        FROM workspace.enterprise_gold.supplier_risk_predictions p
+        JOIN workspace.enterprise_gold.model_governance g USING (mlflow_run_id)
+        WHERE unix_millis(p.scored_at) BETWEEN {start} AND {end}
+          AND unix_millis(g.reviewed_at) BETWEEN {start} AND {end}""")
+    if rows != [{"scores": str(BASELINE["predictions"]), "runs": "1"}]:
+        raise ValueError("Scoring and governance do not match the requested run window")
+    print("batch", run_id, "all tasks succeeded, zero new Bronze rows, fresh scores and review")
+
+
 def policy_comparison(metrics):
     tn, fp, fn, tp = (int(metrics["test_" + key]) for key in ("tn", "fp", "fn", "tp"))
     if min(tn, fp, fn, tp) < 0 or tn + fp + fn + tp != metrics["test_rows"]:
@@ -93,8 +126,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--warehouse", required=True)
     parser.add_argument("--replay-run", type=int)
+    parser.add_argument("--batch-run", type=int)
     parser.add_argument("--samples", type=int, choices=range(1, 6), default=1)
     args = parser.parse_args()
+    if args.batch_run:
+        check_batch(args.warehouse, args.batch_run)
     if args.replay_run:
         run = check_run(args.replay_run)
         report, _ = query(args.warehouse, """SELECT stage,stream_new_rows,cdf_new_rows,

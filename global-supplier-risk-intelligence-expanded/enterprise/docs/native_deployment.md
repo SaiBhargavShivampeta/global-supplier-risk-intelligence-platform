@@ -6,4 +6,4 @@ The deployer creates two serverless jobs with no recurring schedule, one concurr
 
 API readback checks settings, task dependencies, source paths and catalog/snapshot parameters. A second deployment reuses matching jobs, and refuses mismatched or ambiguous names; it never resets or deletes jobs. If creation is interrupted, rerun to recover from a partial deployment. Run the deployer serially, not in parallel. Git folder source is a mutable feature checkout, so pull only reviewed changes and avoid switching branches during runs; immutable Git revisions or bundle CI deployment are recommended for a production release.
 
-Local tests compare the native definitions to the bundle and exercise mock deployment. The native logistics job has passed replay. The eight-task refresh would replace derived tables and remains unexecuted in this review.
+Local tests compare the native definitions to the bundle and exercise mock deployment. Both the native logistics replay and [full eight-task batch job](batch_integration.md) succeeded. Another refresh would replace derived tables and requires fresh approval.

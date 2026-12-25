@@ -16,6 +16,17 @@ tower=load(ROOT/"notebooks"/"08_control_tower.py")
 dash=load(ROOT/"src"/"build_dashboard.py")
 
 class ReleaseTests(unittest.TestCase):
+    def test_registry_identity_precedes_tags(self):
+        from types import SimpleNamespace as Version
+        tag = {"source_run_id": "current"}
+        match = governance.matches_source_run
+        self.assertFalse(match(Version(run_id="prior", tags=tag), "current"))
+        self.assertTrue(match(Version(run_id="current", tags=None), "current"))
+        record = {"key": "source_run_id", "value": "current"}
+        for tags in (tag, lambda: tag, [record], [Version(**record)]):
+            self.assertTrue(match(Version(run_id=None, tags=tags), "current"))
+        self.assertFalse(match(Version(run_id=None, tags=[]), "current"))
+
     def test_registry_requires_ready_artifact(self):
         from types import SimpleNamespace
         for status in ("FAILED_REGISTRATION", "PENDING_REGISTRATION", None):

@@ -48,6 +48,9 @@ def sensitivities(model,train,score):
 
 def run(spark,dbutils):
     import mlflow
+    # Serverless rejects implicit Spark registry configuration lookup.
+    mlflow.set_tracking_uri("databricks")
+    mlflow.set_registry_uri("databricks-uc")
     import mlflow.sklearn
     import numpy as np
     import pandas as pd

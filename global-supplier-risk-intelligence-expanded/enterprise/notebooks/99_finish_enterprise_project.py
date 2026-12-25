@@ -49,6 +49,9 @@ if dbutils.widgets.get("retrain")=="false" and spark.catalog.tableExists(pred):
     ids=spark.table(pred).select("feature_delta_version","mlflow_run_id").distinct().collect()
     if len(ids)==1 and ids[0].feature_delta_version==version:
         import mlflow
+        # Serverless rejects implicit Spark registry configuration lookup.
+        mlflow.set_tracking_uri("databricks")
+        mlflow.set_registry_uri("databricks-uc")
         run=mlflow.MlflowClient().get_run(ids[0].mlflow_run_id)
         reusable=run.info.status=="FINISHED" and spark.table(pred).count()==spark.table(feature).filter("split='SCORE'").count()
 if reusable:

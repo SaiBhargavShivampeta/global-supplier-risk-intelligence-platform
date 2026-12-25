@@ -1,58 +1,58 @@
-# Supplier Risk Intelligence — enterprise track (Phase 1)
+# Global Supplier Risk Intelligence — enterprise lakehouse
 
-**Start here:** [Architecture and acceptance gates](docs/architecture.md) · [Source data contracts](docs/source_contracts.md)
+A synthetic enterprise procurement analytics and predictive-risk portfolio platform for Databricks. It retains the original prototype separately and implements the workflow below on the feature/lakehouse-engineering branch.
 
-This is the next stage of the portfolio project, not a new finished system. The earlier `lakehouse/` prototype remains intact. Phase 1 establishes deterministic, independently testable, multi-system source feeds for the future Bronze append/replay and Silver CDC/SCD2 pipeline.
+## Quick start (existing workspace)
 
-## Demo sources
+**Pull once, run `notebooks/99_finish_enterprise_project` once, then open `dashboards/supplier_control_tower.lvdash.json`.** This resumes from existing Gold tables; it will not regenerate source data or rerun Bronze, Silver and Gold. See [release runbook](docs/release_runbook.md).
 
-- ERP: multiple lines per order, promises, quantity, unit price and currency.
-- Supplier master: versioned inserts and updates with effective timestamps.
-- Logistics: separate dispatch/delivery events, split shipments and out-of-order arrival.
-- Quality: inspections with inspected/defective units and intentional invalid records.
-- Finance: invoice issued/paid events, linked to shipment and order line.
-- Reference: daily simulated FX rates.
+## Architecture and implementation
 
-The simulator writes arrival-month partitions in CSV and JSONL, plus an immutable manifest with row counts and SHA-256 hashes. Raw retries and business-rule violations let the next phase prove idempotence and quarantine instead of only handling clean data. Actual ERP, logistics and financial systems are not connected.
+| Notebook | Purpose |
+|---|---|
+| 00 | Six deterministic synthetic source systems, arrival partitions, immutable SHA-256 manifest |
+| 01 | Bronze replay-safe Delta ingestion and audit |
+| 02 | Typed Silver data quality, quarantine, duplicate classification |
+| 03 | 18 cross-system checks, supplier SCD Type 2 effective history |
+| 04 | Gold order-grain fact, financial reconciliation, supplier/region/facility analytics |
+| 05 | Point-in-time 90-day features, matured labels, purged temporal splits |
+| 06 | Calibrated model tournament, MLflow, frozen test evaluation and batch risk scoring |
+| 07 | Governance, optional Unity Catalog registry, exploratory PSI and probability sensitivity |
+| 08 | Executive semantic views and supplier-review queue |
+| 99 | Resume-only completion workflow |
 
-## Run locally (Python 3.10+, standard library only)
+Versioned deliverables: three-page Databricks AI/BI dashboard, repeatable serverless Lakeflow bundle, CI dependencies and automated tests. Source systems are simulated, not actual external systems. Silver and Gold are full-refresh deterministic processing; Bronze is incremental/replay-safe. The project does not claim production SLAs or real-world model generalization.
 
-From this `enterprise/` directory:
+## Documentation
+
+- [Requirements and architecture](docs/architecture.md)
+- [Source contracts](docs/source_contracts.md)
+- [Bronze ingestion](docs/bronze_ingestion.md)
+- [Silver quality](docs/silver_quality_gate.md)
+- [Integrity and SCD2](docs/integrity_and_scd2.md)
+- [Gold analytics](docs/gold_analytics.md)
+- [Point-in-time features](docs/point_in_time_features.md)
+- [Risk model training](docs/risk_model_training.md)
+- [Release and operations runbook](docs/release_runbook.md)
+
+## Local verification
+
+From enterprise/ using Python 3.12:
+
+```bash
+python -m pip install -r requirements-ci.txt
+python -m unittest discover -s tests -v
+python src/build_dashboard.py
+```
+
+Generate data in a fresh local directory only when needed:
 
 ```bash
 python src/generate_sources.py --output data/demo --order-lines 10000 --suppliers 125
-python -m unittest discover -s tests -v
 ```
 
-For a bigger benchmark, use a fresh output directory:
+Generated source data must not be committed. It is never overwritten by the generator. For scaling, the local 100,000-order / 500-supplier benchmark generated 620,396 physical rows across 128 files (127,278,335 bytes) in 20.437 seconds with peak process RSS 16,032 KiB. These are source generator results, not Spark ingestion performance or an SLA. The one-million-order target remains untested.
 
-```bash
-python src/generate_sources.py --output data/benchmark --order-lines 100000 --suppliers 500
-```
+## Verified live dataset (December 25, 2026)
 
-For one million lines, choose `--order-lines 1000000` and budget storage first; one order line produces several downstream events. Raw generated data should not be committed. Existing outputs are intentionally never overwritten.
-
-## Next engineering milestone
-
-1. Read arrival manifests, verify counts and hashes, and register batch/source lineage.
-2. Bronze ingestion with append-only semantics and replay-controlled event identities.
-3. Silver event deduplication, explicit quarantine reasons, SCD Type 2 supplier dimension, and incremental MERGE.
-4. Gold star schema and point-in-time reports.
-
-Each milestone must pass its documented acceptance tests before being marked complete. Azure/Snowflake services, Kafka/Event Hubs and performance SLAs remain deployment targets until verified; do not represent these simulated feeds as real external integrations.
-
-## Measured local benchmark (2026-12-25)
-
-Seed 42, 100,000 requested order lines, 500 suppliers. Ran successfully in a local Python environment. Independent validation recomputed each file's SHA-256 and parsed every row to verify its count.
-
-| Source | Emitted rows |
-|---|---:|
-| ERP orders | 100,842 |
-| Supplier change events | 600 |
-| Logistics events | 217,528 |
-| Quality inspections | 96,951 |
-| Finance events | 202,282 |
-| FX reference rates | 2,193 |
-| **Total physical records** | **620,396** |
-
-128 partition files; 127,278,335 bytes (~127 MB decimal); generator elapsed 20.437 seconds; peak process RSS 16,032 KiB (~15.7 MiB) on this local Linux environment. These numbers measure **source generation only**, not Databricks ingestion, distributed compute or an enterprise SLA. 5 source-contract tests passed using a separate 1,400-order fixture. One million order lines remains an untested scale target.
+64,213 Bronze rows; 64,070 accepted, 86 duplicate, 57 quarantined; 10,000 Gold order lines; 7,559,730 ordered and 7,420,427 delivered units. The remaining models, dashboard and deployment require live integration verification. See the runbook for limitations and resume instructions.

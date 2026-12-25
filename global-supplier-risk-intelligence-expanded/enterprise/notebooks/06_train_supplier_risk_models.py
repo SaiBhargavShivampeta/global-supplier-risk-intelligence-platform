@@ -142,6 +142,9 @@ def select_models(train,cal,select,models=None):
 # COMMAND ----------
 def run(spark,dbutils):
     import mlflow
+    # Serverless rejects implicit Spark registry configuration lookup.
+    mlflow.set_tracking_uri("databricks")
+    mlflow.set_registry_uri("databricks-uc")
     import mlflow.sklearn
     import numpy as np
     from mlflow.models import infer_signature

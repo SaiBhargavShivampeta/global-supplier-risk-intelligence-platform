@@ -91,6 +91,22 @@ class IntegrityTests(unittest.TestCase):
             GROUP BY o.order_line_id HAVING COUNT(h.supplier_id)<>1"""),0)
         self.assertEqual(self.db.execute(f"SELECT supplier_version,is_current FROM ({history}) WHERE supplier_id='SUP000005' ORDER BY supplier_version").fetchall(),[(1,0),(2,1)])
 
+    def test_late_supplier_change(self):
+        # Rebuild history before and after the same update becomes visible.
+        history=integrity.history_query("")
+        self.db.execute("SAVEPOINT late_supplier")
+        try:
+            version=self.db.execute("SELECT * FROM supplier_cdc WHERE supplier_id='SUP000005' AND supplier_version=2").fetchone()
+            self.db.execute("DELETE FROM supplier_cdc WHERE supplier_id='SUP000005' AND supplier_version=2")
+            lookup=f"SELECT supplier_version,effective_to FROM ({history}) WHERE supplier_id='SUP000005' ORDER BY supplier_version"
+            self.assertEqual(self.db.execute(lookup).fetchall(),[(1,None)])
+            self.db.execute("INSERT INTO supplier_cdc VALUES ("+",".join("?" for _ in version)+")",version)
+            boundary=self.db.execute("SELECT event_at FROM supplier_cdc WHERE supplier_id='SUP000005' AND supplier_version=2").fetchone()[0]
+            self.assertEqual(self.db.execute(lookup).fetchall(),[(1,boundary),(2,None)])
+        finally:
+            self.db.execute("ROLLBACK TO late_supplier")
+            self.db.execute("RELEASE late_supplier")
+
     def test_invalid_relations_detected(self):
         queries=integrity.integrity_queries("")
         for sql, check in [

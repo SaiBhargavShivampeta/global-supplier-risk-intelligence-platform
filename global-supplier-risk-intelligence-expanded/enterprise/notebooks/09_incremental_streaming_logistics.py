@@ -115,8 +115,11 @@ def run(spark,dbutils):
         previous=int(old[0].last_ledger_version)
         if latest==previous:
             return 0
-        changed=(spark.read.format("delta").option("readChangeFeed","true").option("startingVersion",previous+1)
-                 .option("endingVersion",latest).table(ledger).filter("_change_type='insert'").select("event_id","row_id"))
+        changes=(spark.read.format("delta").option("readChangeFeed","true").option("startingVersion",previous+1)
+                 .option("endingVersion",latest).table(ledger))
+        if changes.filter("_change_type <> 'insert'").limit(1).count():
+            raise ValueError("Append-only ledger changed in place. Cursor held for investigation.")
+        changed=changes.select("event_id","row_id")
         new_count=changed.count()
         if new_count:
             changed.createOrReplaceTempView("changed_events")

@@ -1,6 +1,33 @@
 {
   "datasets": [
     {
+      "name": "operations",
+      "displayName": "Operations",
+      "queryLines": [
+        "WITH coverage AS (\n",
+        "  SELECT count(*) AS scored, count_if(alert) AS alerts, max(scored_at) AS scored_at\n",
+        "  FROM workspace.enterprise_gold.supplier_risk_predictions\n",
+        "), drift AS (\n",
+        "  SELECT count_if(coalesce(status,'UNKNOWN') <> 'STABLE') AS review_features,\n",
+        "         count(DISTINCT feature) AS monitored\n",
+        "  FROM workspace.enterprise_gold.model_feature_monitoring\n",
+        "), replay AS (\n",
+        "  SELECT max(completed_at) AS stream_checked_at,\n",
+        "    count(*) = 1 AND max(stream_new_rows) = 0 AND max(cdf_new_rows) = 0 AS replay_ok\n",
+        "  FROM workspace.enterprise_streaming.stream_run_report WHERE stage = 'replay_no_new_data'\n",
+        "), model AS (\n",
+        "  SELECT CASE WHEN count(*) = 1 THEN max(registry_status) ELSE 'CHECK_GOVERNANCE' END AS registry_status\n",
+        "  FROM workspace.enterprise_gold.model_governance\n",
+        ")\n",
+        "SELECT CASE WHEN scored = 0 OR alerts = scored OR review_features > 0 OR monitored <> 11\n",
+        "                 OR NOT coalesce(replay_ok,false)\n",
+        "                 OR coalesce(registry_status,'UNKNOWN') NOT IN ('REGISTERED','REUSED')\n",
+        "            THEN 1 ELSE 0 END AS needs_review,\n",
+        "       scored, alerts, review_features, registry_status, scored_at, stream_checked_at, replay_ok\n",
+        "FROM coverage CROSS JOIN drift CROSS JOIN replay CROSS JOIN model\n"
+      ]
+    },
+    {
       "name": "overview",
       "displayName": "Overview",
       "queryLines": [
@@ -1023,6 +1050,88 @@
       "name": "engineering",
       "displayName": "Model and pipeline health",
       "layout": [
+        {
+          "widget": {
+            "name": "engineering_operations",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "operations",
+                  "fields": [
+                    {
+                      "name": "needs_review",
+                      "expression": "`needs_review`"
+                    },
+                    {
+                      "name": "registry_status",
+                      "expression": "`registry_status`"
+                    },
+                    {
+                      "name": "review_features",
+                      "expression": "`review_features`"
+                    },
+                    {
+                      "name": "scored_at",
+                      "expression": "`scored_at`"
+                    },
+                    {
+                      "name": "stream_checked_at",
+                      "expression": "`stream_checked_at`"
+                    },
+                    {
+                      "name": "replay_ok",
+                      "expression": "`replay_ok`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "showTitle": true,
+                "title": "Synthetic monitoring and refresh times"
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "needs_review",
+                    "displayName": "Review (1 = yes)"
+                  },
+                  {
+                    "fieldName": "registry_status",
+                    "displayName": "Registry at review"
+                  },
+                  {
+                    "fieldName": "review_features",
+                    "displayName": "Features to review"
+                  },
+                  {
+                    "fieldName": "scored_at",
+                    "displayName": "Last scoring"
+                  },
+                  {
+                    "fieldName": "stream_checked_at",
+                    "displayName": "Stream check"
+                  },
+                  {
+                    "fieldName": "replay_ok",
+                    "displayName": "Replay passed"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 16,
+            "width": 12,
+            "height": 4
+          }
+        },
         {
           "widget": {
             "name": "engineering_model_review",

@@ -55,6 +55,7 @@ class BronzeReplayTests(unittest.TestCase):
         cls.tmp.cleanup()
     def create_db(self):
         db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
         db.execute("CREATE TABLE raw(row_id TEXT PRIMARY KEY, file_id TEXT, ordinal INTEGER, payload TEXT)")
         return db
     def test_manifest_guardrails(self):

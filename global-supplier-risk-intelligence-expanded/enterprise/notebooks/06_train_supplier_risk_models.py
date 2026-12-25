@@ -125,6 +125,9 @@ def metrics(y,p,threshold):
         "recall":float(recall_score(y,pred,zero_division=0)),"f1":float(f1_score(y,pred,zero_division=0)),
         "accuracy":float(accuracy_score(y,pred)),"tn":int(tn),"fp":int(fp),"fn":int(fn),"tp":int(tp),
         "policy_cost":int(FALSE_NEGATIVE_COST*fn+FALSE_POSITIVE_COST*fp),"rows":len(y),
+        "alert_all_cost":int(FALSE_POSITIVE_COST*(tn+fp)),
+        "alert_none_cost":int(FALSE_NEGATIVE_COST*(tp+fn)),
+        "alert_rate":float(pred.mean()),
         "positive_prevalence":float(y.mean()),"threshold":float(threshold)}
 
 def select_models(train,cal,select,models=None):

@@ -1,10 +1,14 @@
 """Generate the Databricks AI/BI dashboard source (synthetic business reporting)."""
 import json
+import re
 from pathlib import Path
 
 def dashboard(catalog="workspace"):
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*",catalog):
+        raise ValueError("Invalid catalog")
     g=f"{catalog}.enterprise_gold"
     ds={
+        "operations":Path(__file__).with_name("monitor.sql").read_text().replace("workspace.",catalog+"."),
         "overview":f"SELECT * FROM {g}.control_tower_overview",
         "monthly":f"SELECT * FROM {g}.control_tower_monthly ORDER BY order_month",
         "suppliers":f"SELECT * FROM {g}.control_tower_suppliers ORDER BY risk_probability DESC NULLS LAST",
@@ -15,7 +19,7 @@ def dashboard(catalog="workspace"):
         "drift":f"SELECT * FROM {g}.model_feature_monitoring ORDER BY psi DESC NULLS LAST",
         "overdue":f"SELECT order_line_id,supplier_id,facility_id,promised_at,remaining_units,undelivered_commitment_usd FROM {g}.overdue_order_lines ORDER BY undelivered_commitment_usd DESC LIMIT 100"
     }
-    datasets=[{"name":k,"displayName":k.replace("_"," ").title(),"queryLines":[v]} for k,v in ds.items()]
+    datasets=[{"name":k,"displayName":k.replace("_"," ").title(),"queryLines":v.splitlines(keepends=True)} for k,v in ds.items()]
     def widget(name,dataset,fields,spec,position,raw=True):
         return {"widget":{"name":name,"queries":[{"name":"main_query","query":{"datasetName":dataset,"fields":[{"name":k,"expression":v} for k,v in fields],"disaggregated":raw}}],"spec":spec},
                 "position":dict(zip(["x","y","width","height"],position))}
@@ -52,6 +56,7 @@ def dashboard(catalog="workspace"):
         table("supplier_queue","suppliers",[("supplier_id","Supplier"),("region","Region"),("risk_status","Review status"),("risk_probability_pct","Risk %"),("on_time_complete_pct","Historical on-time %"),("defect_pct","Defect %"),("overdue_open_lines","Overdue lines"),("top_sensitivity","Top sensitivity")],"Supplier risk and operational context",(0,7,12,7)),
         table("overdue_lines","overdue",[("order_line_id","Order line"),("supplier_id","Supplier"),("facility_id","Facility"),("promised_at","Promised"),("remaining_units","Remaining units"),("undelivered_commitment_usd","Unreceived commitment USD")],"Top overdue purchase orders",(0,14,12,7))]),
       page("engineering","Model and pipeline health",[
+        table("operations","operations",[("needs_review","Review (1 = yes)"),("registry_status","Registry at review"),("review_features","Features to review"),("scored_at","Last scoring"),("stream_checked_at","Stream check"),("replay_ok","Replay passed")],"Synthetic monitoring and refresh times",(0,16,12,4)),
         table("model_review","governance",[("model_name","Champion"),("test_rows","Test rows"),("test_average_precision","Test AP"),("baseline_average_precision","Baseline AP"),("test_roc_auc","ROC-AUC"),("benchmark_status","Benchmark"),("release_status","Release status")],"Model evaluation and release decision",(0,0,12,4)),
         table("source_quality","quality",[("source_system","Source"),("physical_records","Physical"),("accepted","Accepted"),("duplicates","Duplicate"),("quarantined","Quarantine")],"Source reconciliation",(0,4,12,5)),
         table("drift_review","drift",[("feature","Feature"),("psi","PSI"),("reference_rows","Reference rows"),("score_rows","Score rows"),("status","Status"),("score_missing_rate","Missing rate")],"Exploratory distribution monitoring",(0,9,12,7))])

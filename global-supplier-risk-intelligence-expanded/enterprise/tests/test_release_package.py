@@ -16,6 +16,16 @@ tower=load(ROOT/"notebooks"/"08_control_tower.py")
 dash=load(ROOT/"src"/"build_dashboard.py")
 
 class ReleaseTests(unittest.TestCase):
+    def test_registry_requires_ready_artifact(self):
+        from types import SimpleNamespace
+        for status in ("FAILED_REGISTRATION", "PENDING_REGISTRATION", None):
+            for reused in (True, False):
+                self.assertEqual(governance.registry_state(SimpleNamespace(status=status), reused),
+                                 "REGISTRY_NOT_READY")
+        ready=SimpleNamespace(status="READY")
+        self.assertEqual(governance.registry_state(ready, True), "REUSED")
+        self.assertEqual(governance.registry_state(ready, False), "REGISTERED")
+
     def test_drift(self):
         a=np.arange(100,dtype=float)
         self.assertAlmostEqual(governance.feature_drift(a,a)[0],0)

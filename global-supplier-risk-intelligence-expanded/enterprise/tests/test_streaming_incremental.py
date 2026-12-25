@@ -58,6 +58,23 @@ class StreamingTests(unittest.TestCase):
                 self.assertEqual(arrived,min(e["arrived_at"] for e in reference[event_id]))
             self.assertEqual(db.execute("SELECT SUM(delivered_units) FROM gold_shipments").fetchone()[0],
                              sum(events[0]["quantity"] for events in reference.values() if events[0]["event_type"]=="DELIVERED"))
+
+            # Late dispatch, interrupted cursor advance and conflicting correction.
+            def receive(row,event,kind,arrival,digest,expected):
+                db.execute("DELETE FROM changed_events")
+                db.execute("INSERT OR IGNORE INTO stream_ledger VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                           (row,event,"late","line","carrier",kind,4,"2025-01-01",arrival,digest,"VALID"))
+                db.execute("INSERT INTO changed_events VALUES (?,?)",(event,row))
+                for _ in range(2):  # same CDF window processed twice
+                    db.execute("INSERT OR REPLACE INTO silver_logistics "+source1)
+                    db.execute("INSERT OR REPLACE INTO gold_shipments "+source2)
+                    result=db.execute("""SELECT shipment_status,delivered_units,out_of_order_receipt
+                                         FROM gold_shipments WHERE shipment_id='late'""").fetchone()
+                    self.assertEqual(result,expected)
+
+            receive("a","received","DELIVERED","2025-01-02","v1",("DELIVERY_BEFORE_DISPATCH",4,0))
+            receive("b","sent","DISPATCHED","2025-02-01","v2",("DELIVERED",4,1))
+            receive("c","received","DELIVERED","2025-03-01","conflict",("IN_TRANSIT",0,0))
             db.close()
 
 if __name__=="__main__":

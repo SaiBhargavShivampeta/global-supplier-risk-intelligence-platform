@@ -32,6 +32,12 @@ def feature_drift(train, current):
     status="LOW_SAMPLE" if min(len(a),len(b))<30 else ("SHIFT_REVIEW" if psi>=.25 else "WATCH" if psi>=.1 else "STABLE")
     return psi,float(np.isnan(a).mean()),float(np.isnan(b).mean()),status
 
+def registry_state(version, reused):
+    # A returned version number can still represent an incomplete artifact upload.
+    if str(version.status) != "READY":
+        return "REGISTRY_NOT_READY"
+    return "REUSED" if reused else "REGISTERED"
+
 def sensitivities(model,train,score):
     import numpy as np
     idx=list(model.classes_).index(1)
@@ -117,21 +123,23 @@ def run(spark,dbutils):
         client=mlflow.MlflowClient()
         try:
             versions=client.search_model_versions(f"name = '{registered_name}'")
-        except Exception:
+        except Exception as error:
+            if getattr(error, "error_code", None) != "RESOURCE_DOES_NOT_EXIST":
+                raise
             versions=[]
         existing=next((v for v in versions if v.run_id==run_id or (v.tags or {}).get("source_run_id")==run_id),None)
         if existing is not None:
             registered_version=str(existing.version)
-            registry_status="REUSED"
+            registry_status=registry_state(existing, True)
         else:
             version_info=mlflow.register_model(uri,registered_name,await_registration_for=120)
             registered_version=str(version_info.version)
             client.set_model_version_tag(registered_name,registered_version,"source_run_id",run_id)
             client.set_model_version_tag(registered_name,registered_version,"release_status","SYNTHETIC_HUMAN_REVIEW_ONLY")
-            registry_status="REGISTERED"
+            registry_status=registry_state(version_info, False)
     except Exception as e:
         registry_status="REGISTRY_UNAVAILABLE_OR_DENIED"
-        print(f"Registry not verified: {type(e).__name__}: {str(e)[:360]}")
+        print(f"Registry not verified ({type(e).__name__})")
     finally:
         mlflow.set_registry_uri(previous_registry)
     governance=spark.createDataFrame([(run_id,name,uri,int(version),len(train),len(score),ap,baseline,brier,baseline_brier,

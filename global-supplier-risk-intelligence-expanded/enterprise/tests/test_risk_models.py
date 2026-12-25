@@ -53,7 +53,11 @@ class RiskModelTests(unittest.TestCase):
         p=np.array([.8,.7,.6,.2])
         t=risk.choose_threshold(y,p)
         self.assertAlmostEqual(t,.6)
-        self.assertEqual(risk.metrics(y,p,t)["policy_cost"],1)
+        metrics=risk.metrics(y,p,t)
+        self.assertEqual(metrics["policy_cost"],1)
+        self.assertEqual(metrics["alert_all_cost"],2)
+        self.assertEqual(metrics["alert_none_cost"],6)
+        self.assertEqual(metrics["alert_rate"],.75)
 
 if __name__=="__main__":
     unittest.main()

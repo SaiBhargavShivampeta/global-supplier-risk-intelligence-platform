@@ -35,6 +35,32 @@ class MockClient:
         return SimpleNamespace(job_id=job_id)
 
 class DeploymentTests(unittest.TestCase):
+    def test_bundle_parity(self):
+        import yaml
+        root = Path(__file__).resolve().parents[1]
+        config = yaml.safe_load((root / "databricks.yml").read_text())
+        jobs = config["resources"]["jobs"]
+        self.assertEqual(set(jobs), {"enterprise_refresh", "incremental_logistics"})
+        snapshot = "snapshot_" + "a" * 32
+        plans = m.plans("/Users/test/notebooks", "workspace", snapshot)
+        for key, plan in zip(("enterprise_refresh", "incremental_logistics"), plans):
+            job = jobs[key]
+            self.assertFalse({"schedule", "trigger", "continuous", "job_clusters"} & job.keys())
+            self.assertEqual(job["max_concurrent_runs"], 1)
+            for task in job["tasks"]:
+                notebook = task["notebook_task"]
+                path = root / notebook["notebook_path"]
+                self.assertTrue(path.is_file())
+                self.assertEqual(path.resolve().parent, root / "notebooks")
+                notebook["notebook_path"] = "/Users/test/notebooks/" + path.stem
+                params = notebook["base_parameters"]
+                self.assertEqual(params["catalog"], "${var.catalog}")
+                params["catalog"] = "workspace"
+                if "snapshot_id" in params:
+                    self.assertEqual(params["snapshot_id"], "${var.snapshot_id}")
+                    params["snapshot_id"] = snapshot
+            self.assertEqual(list(map(m.signature, job["tasks"])), list(map(m.signature, plan["tasks"])))
+
     def setUp(self):
         self.defs = m.plans("/Workspace/Users/example/project/notebooks", "workspace", "snapshot_"+"a"*32)
         self.client = MockClient()

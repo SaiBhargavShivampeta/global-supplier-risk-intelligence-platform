@@ -4,7 +4,7 @@ A synthetic enterprise procurement analytics and predictive-risk portfolio platf
 
 ## Quick start (existing workspace)
 
-**Pull once, run `notebooks/99_finish_enterprise_project` once, then open `dashboards/supplier_control_tower.lvdash.json`.** This resumes from existing Gold tables; it will not regenerate source data or rerun Bronze, Silver and Gold. See [release runbook](docs/release_runbook.md).
+Start with the [verified results and interview guide](docs/verification.md) and [architecture diagram](docs/architecture.md). The existing workspace has a [private dashboard draft](https://dbc-50ae020a-8523.cloud.databricks.com/dashboardsv3/01f2009df2ce16328d4ff636886d407d). Use the read-only checks first. Notebook 99 can replace governance tables.
 
 ## Architecture and implementation
 
@@ -19,6 +19,8 @@ A synthetic enterprise procurement analytics and predictive-risk portfolio platf
 | 06 | Calibrated model tournament, MLflow, frozen test evaluation and batch risk scoring |
 | 07 | Governance, optional Unity Catalog registry, exploratory PSI and probability sensitivity |
 | 08 | Executive semantic views and supplier-review queue |
+| 09 | Bounded logistics stream, change feed and checkpoint replay |
+| 10 | Create or compare manual native jobs |
 | 99 | Resume-only completion workflow |
 
 Versioned deliverables: three-page Databricks AI/BI dashboard, repeatable serverless Lakeflow bundle, CI dependencies and automated tests. Source systems are simulated, not actual external systems. Silver and Gold are full-refresh deterministic processing; Bronze is incremental/replay-safe. The project does not claim production SLAs or real-world model generalization.
@@ -55,4 +57,4 @@ Generated source data must not be committed. It is never overwritten by the gene
 
 ## Verified live dataset (December 25, 2026)
 
-64,213 Bronze rows; 64,070 accepted, 86 duplicate, 57 quarantined; 10,000 Gold order lines; 7,559,730 ordered and 7,420,427 delivered units. The remaining models, dashboard and deployment require live integration verification. See the runbook for limitations and resume instructions.
+64,213 Bronze records, 64,070 accepted, 86 duplicates, 57 quarantined and 10,000 Gold order lines. Native streaming replay passed. Model registration, alert quality and the full batch workflow remain open. See the [release runbook](docs/release_runbook.md).

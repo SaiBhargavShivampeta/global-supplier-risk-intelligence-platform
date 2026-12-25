@@ -14,7 +14,7 @@ An illustrative manufacturer purchases components across regions and suppliers. 
 | Finance analyst | Which invoices remain unpaid? | Invoice event history, payment status, amounts and currency-normalized spend |
 | Engineering operator | Did each source arrive and process correctly? | Source batch counts, content hashes, late events, duplicates, quarantine and lineage |
 
-## Target topology
+## Current topology
 
 ```mermaid
 flowchart LR
@@ -25,13 +25,22 @@ flowchart LR
   FIN[Invoice events] --> LAND
   REF[FX reference rates] --> LAND
   LAND --> B[Bronze append + source metadata]
-  B --> S[Silver contracts + MERGE + SCD2]
+  B --> S[02–03 Silver quality and supplier history]
   S --> Q[Quarantine / reconciliation]
-  S --> G[Gold star schema / point-in-time KPIs]
-  G --> M[Feature store / MLflow]
-  G --> BI[Executive and operational dashboard]
+  S --> G[04 Gold order lines and KPIs]
+  S --> F[05 Features with receipt cutoffs]
+  F --> M[06–07 MLflow and governance]
+  B --> A[09 Logistics arrival feed]
+  A -->|AvailableNow and checkpoint| L[Delta ledger]
+  L -->|Change data feed| E[Event MERGE]
+  E --> H[Shipment MERGE]
+  S -.->|Batch comparison| H
+  H --> R[Replay report]
+  R --> BI
+  G --> BI[08 Control tower views and AI/BI draft]
   M --> BI
-  OPS[Lakeflow Jobs / monitoring / CI / governance] -.-> B
+  OPS[01–08 Manual batch job] -.-> B
+  JOB[09 Native logistics job] -.-> A
   OPS -.-> S
   OPS -.-> G
 ```
@@ -42,7 +51,7 @@ flowchart LR
 * Business event timestamps and ingestion timestamps differ. All simulated timestamps are UTC. The partition key is the **arrival month**, not event month.
 * Supplier master is a change-event feed: use SCD Type 2 effective intervals, not latest attributes joined retroactively into historical facts.
 * Shipment and invoice event identifiers are immutable. Retries retain event IDs and business payloads; arrival metadata can differ.
-* Accepted Silver writes must be idempotent (MERGE by business/event key, deduplicate inside source batch, never overwrite historical facts indiscriminately).
+* Batch Silver replaces the validated snapshot. The logistics stream merges affected event keys and recomputes each affected shipment.
 * Gold point-in-time reports and model training must exclude information received after the report cutoff. In business-time analytical reports, clearly label revised history as distinct from as-known reports.
 * Monetary facts use decimal source representations (not binary floating-point storage); convert using an applicable event-date FX rate, with missing rates quarantined.
 * Malformed data stays in Bronze, gets an explicit quarantine reason in Silver, and never disappears silently.
@@ -67,4 +76,4 @@ flowchart LR
 
 ## Release boundary
 
-v0.1 is the earlier small lakehouse prototype. v0.2 starts the source system and replay design. Its feeds, manifest and tests are implemented locally; Bronze/Silver streaming and CDC consumers, SCD2, revised Gold, point-in-time forecasting and dashboard integration are separate future gates. No claim that this is a real production system or that the performance objectives are achieved before testing.
+See the [execution record](verification.md) for implemented components, observed results and open acceptance gates. The stream is isolated from Gold procurement facts. Its shipment updates do not automatically refresh the batch dashboard or model.

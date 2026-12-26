@@ -11,7 +11,13 @@ def dashboard(catalog="workspace"):
         "operations":Path(__file__).with_name("monitor.sql").read_text().replace("workspace.",catalog+"."),
         "overview":f"SELECT * FROM {g}.control_tower_overview",
         "monthly":f"SELECT * FROM {g}.control_tower_monthly ORDER BY order_month",
-        "suppliers":f"SELECT * FROM {g}.control_tower_suppliers ORDER BY risk_probability DESC NULLS LAST",
+        "suppliers":f"""SELECT *, CASE
+          WHEN overdue_open_lines>0 THEN 'Confirm receipt and recovery date'
+          WHEN defect_pct>=10 THEN 'Review inspection samples'
+          WHEN outstanding_invoice_usd>0 THEN 'Verify invoice terms with finance'
+          ELSE 'Monitor next delivery' END AS next_action
+          FROM {g}.control_tower_suppliers
+          ORDER BY overdue_open_lines DESC, outstanding_invoice_usd DESC, supplier_id""",
         "risk_top":f"SELECT supplier_id,risk_probability_pct FROM {g}.control_tower_suppliers WHERE risk_probability IS NOT NULL ORDER BY risk_probability DESC LIMIT 12",
         "regional":f"SELECT region, SUM(committed_usd) AS committed_usd, SUM(outstanding_invoice_usd) AS outstanding_invoice_usd, SUM(undelivered_commitment_usd) AS undelivered_commitment_usd FROM {g}.region_monthly_kpis GROUP BY region",
         "quality":f"SELECT * FROM {g}.control_tower_pipeline_quality ORDER BY source_system",
@@ -53,7 +59,7 @@ def dashboard(catalog="workspace"):
         counter("suppliers","Total suppliers",0,0),counter("scored_suppliers","Eligible and scored",3,0),
         counter("not_scored","Not scored",6,0),counter("review_alerts","Review alerts",9,0),
         chart("risk_probability","risk_top","supplier_id","risk_probability_pct","Top estimated risk probabilities (%)",(0,2,12,5)),
-        table("supplier_queue","suppliers",[("supplier_id","Supplier"),("region","Region"),("risk_status","Review status"),("risk_probability_pct","Risk %"),("on_time_complete_pct","Historical on-time %"),("defect_pct","Defect %"),("overdue_open_lines","Overdue lines"),("top_sensitivity","Top sensitivity")],"Supplier risk and operational context",(0,7,12,7)),
+        table("supplier_queue","suppliers",[("supplier_id","Supplier"),("region","Region"),("risk_probability_pct","Risk %"),("on_time_complete_pct","On time %"),("defect_pct","Defect %"),("overdue_open_lines","Overdue lines"),("outstanding_invoice_usd","Outstanding USD"),("next_action","Suggested review")],"Review queue • blank risk means unscored",(0,7,12,7)),
         table("overdue_lines","overdue",[("order_line_id","Order line"),("supplier_id","Supplier"),("facility_id","Facility"),("promised_at","Promised"),("remaining_units","Remaining units"),("undelivered_commitment_usd","Unreceived commitment USD")],"Top overdue purchase orders",(0,14,12,7))]),
       page("engineering","Model and pipeline health",[
         table("operations","operations",[("needs_review","Review (1 = yes)"),("registry_status","Registry at review"),("review_features","Features to review"),("scored_at","Last scoring"),("stream_checked_at","Stream check"),("replay_ok","Replay passed")],"Synthetic monitoring and refresh times",(0,16,12,4)),

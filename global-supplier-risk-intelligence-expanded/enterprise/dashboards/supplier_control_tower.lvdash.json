@@ -45,7 +45,13 @@
       "name": "suppliers",
       "displayName": "Suppliers",
       "queryLines": [
-        "SELECT * FROM workspace.enterprise_gold.control_tower_suppliers ORDER BY risk_probability DESC NULLS LAST"
+        "SELECT *, CASE\n",
+        "          WHEN overdue_open_lines>0 THEN 'Confirm receipt and recovery date'\n",
+        "          WHEN defect_pct>=10 THEN 'Review inspection samples'\n",
+        "          WHEN outstanding_invoice_usd>0 THEN 'Verify invoice terms with finance'\n",
+        "          ELSE 'Monitor next delivery' END AS next_action\n",
+        "          FROM workspace.enterprise_gold.control_tower_suppliers\n",
+        "          ORDER BY overdue_open_lines DESC, outstanding_invoice_usd DESC, supplier_id"
       ]
     },
     {
@@ -880,10 +886,6 @@
                       "expression": "`region`"
                     },
                     {
-                      "name": "risk_status",
-                      "expression": "`risk_status`"
-                    },
-                    {
                       "name": "risk_probability_pct",
                       "expression": "`risk_probability_pct`"
                     },
@@ -900,8 +902,12 @@
                       "expression": "`overdue_open_lines`"
                     },
                     {
-                      "name": "top_sensitivity",
-                      "expression": "`top_sensitivity`"
+                      "name": "outstanding_invoice_usd",
+                      "expression": "`outstanding_invoice_usd`"
+                    },
+                    {
+                      "name": "next_action",
+                      "expression": "`next_action`"
                     }
                   ],
                   "disaggregated": true
@@ -913,7 +919,7 @@
               "widgetType": "table",
               "frame": {
                 "showTitle": true,
-                "title": "Supplier risk and operational context"
+                "title": "Review queue \u2022 blank risk means unscored"
               },
               "encodings": {
                 "columns": [
@@ -926,16 +932,12 @@
                     "displayName": "Region"
                   },
                   {
-                    "fieldName": "risk_status",
-                    "displayName": "Review status"
-                  },
-                  {
                     "fieldName": "risk_probability_pct",
                     "displayName": "Risk %"
                   },
                   {
                     "fieldName": "on_time_complete_pct",
-                    "displayName": "Historical on-time %"
+                    "displayName": "On time %"
                   },
                   {
                     "fieldName": "defect_pct",
@@ -946,8 +948,12 @@
                     "displayName": "Overdue lines"
                   },
                   {
-                    "fieldName": "top_sensitivity",
-                    "displayName": "Top sensitivity"
+                    "fieldName": "outstanding_invoice_usd",
+                    "displayName": "Outstanding USD"
+                  },
+                  {
+                    "fieldName": "next_action",
+                    "displayName": "Suggested review"
                   }
                 ]
               }

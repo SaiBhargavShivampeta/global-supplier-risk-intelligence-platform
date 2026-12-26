@@ -145,7 +145,10 @@ def run(spark,dbutils):
                 raise
             versions=[]
         existing=next((v for v in versions if matches_source_run(v, run_id)),None)
-        if existing is None and getattr(versions, "token", None):
+        token=getattr(versions, "token", None)
+        if callable(token):
+            token=token()
+        if existing is None and token:
             raise ValueError("Incomplete registry search, skipping registration")
         if existing is not None:
             registered_version=str(existing.version)

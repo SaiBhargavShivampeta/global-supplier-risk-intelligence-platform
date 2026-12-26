@@ -101,7 +101,7 @@ def policy_comparison(metrics):
     return {"model": 3 * fn + fp, "alert_all": tn + fp, "alert_none": 3 * (tp + fn)}
 
 
-def check_model(warehouse):
+def check_model(warehouse, require_ready=False):
     import re
     rows, _ = query(warehouse, """SELECT mlflow_run_id, feature_delta_version, model_name,
         test_average_precision, test_rows FROM workspace.enterprise_gold.model_governance""")
@@ -119,7 +119,10 @@ def check_model(warehouse):
         raise ValueError("Governance and MLflow disagree")
     print("holdout cost", policy_comparison(metrics))
     versions = cli("model-versions", "list", "workspace.enterprise_gold.supplier_delivery_risk")
-    print("matching registry states", [v["status"] for v in versions if v.get("run_id") == run_id])
+    states = [v["status"] for v in versions if v.get("run_id") == run_id]
+    print("matching registry states", states)
+    if require_ready and states != ["READY"]:
+        raise ValueError("Expected exactly one READY version for the scoring run")
 
 
 def main():
@@ -127,6 +130,7 @@ def main():
     parser.add_argument("--warehouse", required=True)
     parser.add_argument("--replay-run", type=int)
     parser.add_argument("--batch-run", type=int)
+    parser.add_argument("--require-ready", action="store_true")
     parser.add_argument("--samples", type=int, choices=range(1, 6), default=1)
     args = parser.parse_args()
     if args.batch_run:
@@ -145,7 +149,7 @@ def main():
         row, = rows
         print("reconciliation", row.pop("measured"), elapsed, "seconds", flush=True)
         check_baseline(row)
-    check_model(args.warehouse)
+    check_model(args.warehouse, args.require_ready)
     spec = json.loads((ROOT / "dashboards/supplier_control_tower.lvdash.json").read_text())
     draft = cli("lakeview", "get", "01f2009df2ce16328d4ff636886d407d")
     if (draft["warehouse_id"] != args.warehouse or draft["lifecycle_state"] != "ACTIVE"

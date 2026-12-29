@@ -14,6 +14,13 @@ BASELINE = dict(physical=64213, files=128, systems=6, identities=64213,
                 predictions=22, scored_suppliers=22, scoring_errors=0)
 
 
+def workspace_ids():
+    path = ROOT / "data/workspace_ids.json"
+    if not path.is_file():
+        raise FileNotFoundError("See docs/acceptance.md for local workspace configuration")
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
 def cli(*args):
     result = subprocess.run(["databricks", *args, "-p", "supplier-risk", "-o", "json"],
                             capture_output=True, encoding="utf8", timeout=90)
@@ -53,7 +60,7 @@ def check_run(run_id):
     run = cli("jobs", "get-run", str(run_id))
     tasks = {t["task_key"]: t["state"].get("result_state") for t in run["tasks"]}
     print("run", run_id, run["state"]["life_cycle_state"], tasks)
-    if (run["job_id"] != 576994140254504 or run["state"].get("result_state") != "SUCCESS"
+    if (run["job_id"] != workspace_ids()["stream_job"] or run["state"].get("result_state") != "SUCCESS"
             or tasks != {"incremental_logistics": "SUCCESS"}):
         raise ValueError("Expected a successful native logistics replay")
     return run
@@ -66,7 +73,7 @@ def check_batch(warehouse, run_id):
     expected = {key for key, _ in definition["BATCH"]}
     run = cli("jobs", "get-run", str(run_id))
     tasks = {t["task_key"]: t for t in run["tasks"]}
-    if (run["job_id"] != 493361735029289 or run["state"].get("result_state") != "SUCCESS"
+    if (run["job_id"] != workspace_ids()["batch_job"] or run["state"].get("result_state") != "SUCCESS"
             or set(tasks) != expected or len(run["tasks"]) != len(expected)
             or any(t["state"].get("result_state") != "SUCCESS" for t in tasks.values())):
         raise ValueError("Incomplete native batch run")
@@ -151,7 +158,7 @@ def main():
         check_baseline(row)
     check_model(args.warehouse, args.require_ready)
     spec = json.loads((ROOT / "dashboards/supplier_control_tower.lvdash.json").read_text())
-    draft = cli("lakeview", "get", "01f2009df2ce16328d4ff636886d407d")
+    draft = cli("lakeview", "get", workspace_ids()["dashboard"])
     if (draft["warehouse_id"] != args.warehouse or draft["lifecycle_state"] != "ACTIVE"
             or json.loads(draft["serialized_dashboard"]) != spec):
         raise ValueError("Workspace dashboard differs from release")

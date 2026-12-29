@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 from build_dashboard import dashboard
-from verify_workspace import query
+from verify_workspace import query, workspace_ids
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -15,9 +15,10 @@ def render(data, output):
 
 if __name__ == "__main__":
     data = {}
+    warehouse = workspace_ids()["warehouse"]
     for dataset in dashboard()["datasets"]:
         name = dataset["name"]
         if name in ("overview","suppliers","monthly","overdue","regional"):
-            rows,_ = query("de916a4eff062023","".join(dataset["queryLines"]))
+            rows,_ = query(warehouse,"".join(dataset["queryLines"]))
             data[name] = [{k:v for k,v in row.items() if k!="mlflow_run_id"} for row in rows]
     render(data,ROOT/"data/executive.html")

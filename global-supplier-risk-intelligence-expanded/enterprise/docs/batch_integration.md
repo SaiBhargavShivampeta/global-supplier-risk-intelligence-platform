@@ -1,4 +1,6 @@
-# Native integration and performance evidence
+# Historical batch integration and SQL benchmark
+
+This record covers the refresh before the registry repair. [Current acceptance](acceptance.md) documents version 2, physical benchmarks and isolated recovery.
 
 25 December 2026 · Databricks Free Edition · Synthetic data · All times UTC
 
@@ -27,7 +29,7 @@ A version inventory is not an independent copy. If a check fails, stop writers a
 
 ## One approved native refresh
 
-[Run 799862856712727](https://dbc-50ae020a-8523.cloud.databricks.com/#job/493361735029289/run/799862856712727) succeeded on existing job 493361735029289 in 210.859 seconds. Used one idempotent submission at revision 5b47902. All eight task result states were SUCCESS. Task execution seconds exclude setup and orchestration.
+The existing native batch job succeeded in 210.859 seconds. Used one idempotent submission at revision 5b47902. All eight task result states were SUCCESS. Task execution seconds exclude setup and orchestration.
 
 | Bronze | Silver | Integrity | Gold | Features | ML | Governance | Control tower |
 |---:|---:|---:|---:|---:|---:|---:|---:|
@@ -35,11 +37,7 @@ A version inventory is not an independent copy. If a check fails, stop writers a
 
 The run's Bronze audit recorded 128 skipped files and 64,213 skipped rows with zero inserts. All 8 derived tables retained their IDs and advanced to version 1. All 19 view definitions matched the preflight copies. Bidirectional EXCEPT ALL comparisons of event_dispositions, supplier_history, fact_order_line and supplier_risk_dataset against version 0 returned zero rows. Source snapshots and the stream checkpoint were untouched.
 
-The verifier checked one in-window Bronze audit, the eight task states, 22 fresh scores and a matching governance review. Reconciliation passed in 1.582 seconds. All 10 dashboard datasets executed again after refresh in 0.774–1.294 seconds each. The latest stream report still matched [replay 435603220833748](verification.md). Run from enterprise while these reports remain current.
-
-```powershell
-python src/verify_workspace.py --warehouse de916a4eff062023 --batch-run 799862856712727 --replay-run 435603220833748
-```
+The verifier checked one in-window Bronze audit, the eight task states, 22 fresh scores and a matching governance review. Reconciliation passed in 1.582 seconds. All 10 dashboard datasets executed again after refresh in 0.774–1.294 seconds each. The latest stream report still matched [the earlier replay](verification.md). See [private verification instructions](acceptance.md).
 
 The logistic regression champion retrained on feature version 1. On 72 holdout cases, average precision was 0.59569 versus 0.54167 for the prior, ROC AUC 0.54468 and Brier loss 0.24975. The threshold moved from 0.354034 to 0.354350. All 22 supplier/date keys matched and no alert decisions changed. The maximum absolute probability change was 0.001319 and mean 0.000222. Exact numerical reproducibility across environments is unproven. All 22 scored suppliers still triggered review. Holdout loss remained 36 versus 33 for alerting everyone and 117 for alerting nobody. Keep human review and reject automated promotion.
 
@@ -59,7 +57,7 @@ Client timings include CLI startup and network. Each query read 20,781 physical 
 
 ## Dashboard and registry before refresh
 
-The [active private draft](https://dbc-50ae020a-8523.cloud.databricks.com/dashboardsv3/01f2009df2ce16328d4ff636886d407d) matched Git. All ten queries executed. Checked references between returned columns, widget expressions and visual encodings, grid boundaries and overlap across 12 executive, 7 risk and 4 engineering widgets. No authenticated browser or screenshot capability was available for this workspace. Rendering, clipping and click behavior remain unverified. The draft was neither published nor shared.
+The private AI/BI draft matched Git. All ten queries executed. Checked references between returned columns, widget expressions and visual encodings, grid boundaries and overlap across 12 executive, 7 risk and 4 engineering widgets. No authenticated browser or screenshot capability was available for this workspace. Rendering, clipping and click behavior remain unverified. The draft was neither published nor shared.
 
 The existing MLflow run was FINISHED. The source path matched that run's champion directory, containing a 2,676-byte model.pkl, MLmodel, dependencies and an input example. The authenticated user owned the registered model. Both the CLI and Unity Catalog REST API reported version 1 PENDING_REGISTRATION with no update since creation and no alias. A visible source artifact does not prove the registry copy completed. [Databricks describes readiness as requiring upload and finalization](https://docs.databricks.com/api/uc-registered-models/v1/model-version). No prior upload error was available to establish a specific cause. Do not delete the pending version, repeat registration for that run or assign a production alias.
 
@@ -67,16 +65,12 @@ The existing MLflow run was FINISHED. The source path matched that run's champio
 
 The successful governance task is a best-effort registration step. Its exported output reported AttributeError and the saved review recorded REGISTRY_UNAVAILABLE_OR_DENIED. The refresh produced an MLflow logged model marked LOGGED_MODEL_READY whose source matched the new training run. No Unity Catalog version matched that run. Version 1 remained PENDING_REGISTRATION for the original run.
 
-Three short, read-only one-time submissions used a single private diagnostic notebook named supplier_risk_registry_diagnostic_5b47902 in the user's folder. No saved job or schedule was added. The diagnostic remains available there. No diagnostic invoked registration, loaded executable model code, or wrote to any data table.
+Three short, read-only one-time submissions used a single private diagnostic notebook in the user's folder. No saved job or schedule was added. The diagnostic remains available there. No diagnostic invoked registration, loaded executable model code, or wrote to any data table.
 
 | Diagnostic run | Evidence |
 |---|---|
-| 1124487905064627 | Default environment MLflow 2.11.4 read the registry but failed parsing the newer logged-model URI. |
-| 993809783690703 | Environment 6 with MLflow 3.12.2 resolved the new model and signature, then reproduced AttributeError on the old registry lookup's get call. |
-| 336928067952224 | Same environment returned version.tags as a method. The corrected lookup used the existing version's immutable run ID, correctly rejecting the new run and matching the original. |
+| Probe 1 | Default environment MLflow 2.11.4 read the registry but failed parsing the newer logged-model URI. |
+| Probe 2 | Environment 6 with MLflow 3.12.2 resolved the new model and signature, then reproduced AttributeError on the old registry lookup's get call. |
+| Probe 3 | Same environment returned version.tags as a method. The corrected lookup used the existing version's immutable run ID, correctly rejecting the new run and matching the original. |
 
-The branch now checks run identity before legacy tags, supports callable tags and refuses registration when search results are incomplete. The callable fallback is unit tested. Live verification covered the populated run ID path. The fix was made after the approved batch and has not been used to register another version. No retry, deletion, promotion or manual status change was attempted. This explains a failed lookup for the new run, without establishing why the earlier registry upload stalled. Investigate that upload with the workspace administrator before an authorized registration retry.
-
-## Release decision
-
-The native batch and replay are demonstrated on this synthetic snapshot. Release remains on hold for model readiness, weak decision quality, numerical reproducibility, visual and viewer testing, recovery rehearsal and realistic physical scale. Bundle validation passed. The preview still proposes two new jobs so deployment remains disabled.
+The revised lookup checks run identity before legacy tags. A later verification registered version 2 and matched all 22 scores. The original pending version remains unresolved. See [current acceptance](acceptance.md) for operational limits and the [model card](model_card.md) for the decision policy.

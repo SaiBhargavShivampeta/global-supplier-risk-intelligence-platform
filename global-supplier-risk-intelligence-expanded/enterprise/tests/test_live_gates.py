@@ -9,13 +9,18 @@ import verify_workspace as verify
 
 
 class GateTests(unittest.TestCase):
+    def setUp(self):
+        ids = patch.object(verify, "workspace_ids", return_value={"batch_job": 101, "stream_job": 102})
+        ids.start()
+        self.addCleanup(ids.stop)
+
     @patch.object(verify, "query")
     @patch.object(verify, "cli")
     def test_batch_requires_fresh_outputs_and_replay(self, cli, query):
         tasks = [dict(task_key=key, state={"result_state": "SUCCESS"}) for key in
                  ("bronze", "silver", "integrity", "gold", "features", "ml", "governance", "control_tower")]
         tasks[0]["notebook_task"] = {"base_parameters": {"snapshot_id": "fixed"}}
-        cli.return_value = dict(job_id=493361735029289, state=dict(result_state="SUCCESS"),
+        cli.return_value = dict(job_id=101, state=dict(result_state="SUCCESS"),
                                 start_time=1, end_time=10, tasks=tasks)
         audit = dict(snapshot_id="fixed", total_files="128", new_files="0", skipped_files="128",
                      inserted_records="0", skipped_records="64213", expected_records="64213", status="SUCCESS")
@@ -56,7 +61,7 @@ class GateTests(unittest.TestCase):
 
     @patch.object(verify, "cli")
     def test_failed_task(self, cli):
-        cli.return_value = dict(job_id=576994140254504, state=dict(life_cycle_state="TERMINATED",
+        cli.return_value = dict(job_id=102, state=dict(life_cycle_state="TERMINATED",
                                 result_state="SUCCESS"), tasks=[dict(task_key="incremental_logistics",
                                 state=dict(result_state="FAILED"))])
         with patch("builtins.print"), self.assertRaises(ValueError):

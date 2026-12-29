@@ -14,13 +14,11 @@ For the 10,000-line, 125-supplier, seed-42 snapshot, 128 files and 64,213 physic
 * Delta insert-only MERGE on physical row identity; no deletion or update of historical records. A post-transaction check verifies per-file accepted count/unique ID count and actual inserted count for the run.
 * Single writer only. The audit table is a separate commit; an interruption between the raw MERGE and audit append can leave a missing audit record, but subsequent replay does not duplicate raw rows. A failed snapshot has no success audit record. Transaction retries/recovery must be verified on Databricks.
 * The binary-file reader loads each whole file into memory on a worker: use this bounded manifest-driven approach only for small immutable batches (32 MiB file guardrail). At enterprise scale, move to a governed Auto Loader/streaming pattern with checkpoints and a durable source manifest, rather than loading arbitrarily large source files into memory.
-* No claim of cluster-level exactly-once semantics under concurrent writers or of streaming Auto Loader deployment. Test/integration/monitoring and orchestration gates remain open.
+* No claim of cluster-level exactly-once semantics under concurrent writers or of streaming Auto Loader deployment. The native job verified single-writer replay. Concurrent recovery remains open.
 
 ## Tables
 - `workspace.enterprise_bronze.raw_events`: one row per physical record occurrence, immutable payload, source lineage and first-ingestion run ID.
 - `workspace.enterprise_bronze.ingestion_runs`: successful attempt counts and timestamps. Multiple replay audit rows are expected, which is different from duplicate business events.
 
-## Local reference evidence
-Eleven suite tests passed, covering source contracts, publishing/corruption, manifest safety, physical identity, rollback simulation and replay. Independently regenerated the exact 10,000-line/125-supplier fixture. A SQLite reference insert-only transaction inserted 64,213 rows first, 0 on replay, and retained 64,213 rows. This verifies the key/replay algorithm, **not** live Databricks Spark/Delta integration. Run the two notebook executions to test the actual platform.
-
-Silver will classify raw duplicates by source and immutable business event_id, perform strict parsing/type and business-rule validation, and keep accepted/duplicate/quarantine counts.
+## Replay evidence
+SQLite preserved 64,213 physical rows across repeated inserts. The [native batch](batch_integration.md) recognized all 128 existing files and inserted zero rows. [Silver](silver_quality_gate.md) classifies duplicates by source and immutable business event ID.

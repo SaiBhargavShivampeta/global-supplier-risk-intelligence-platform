@@ -1,4 +1,7 @@
-# Supplier Risk Lakehouse | Databricks implementation
+# Supplier Risk Lakehouse | Earlier prototype
+
+**Prototype results.** Seven tests cover this implementation. Its reference test used 50,000 orders and 625 holdout supplier-months to forecast a high composite score next month. Logistic regression achieved ROC AUC **0.938851**. The [enterprise implementation](../enterprise/README.md) predicts late fulfillment on a different cohort and achieved ROC AUC **0.544678** across 72 observations. Its separate test suite has 47 tests. The two AUCs measure different targets.
+
 
 An original portfolio prototype for procurement risk analytics using synthetic supplier and order data. The existing reference notebooks, local analytics pipeline, ADF/Snowflake reference assets and dashboards are preserved. This folder contains a separate, deployable Databricks implementation.
 
@@ -35,7 +38,7 @@ flowchart TD
 
 ## Deploy without copying notebook code
 
-The branch is independent of the older Databricks Git folder, which contains uncommitted local changes. Do not reset that existing folder. Deploy this bundle from a fresh local clone.
+This section describes the earlier prototype bundle. Its deployment commands create a separate job and are outside the enterprise reproduction steps. For the current portfolio use the [local checks](../../README.md) and [enterprise evidence](../enterprise/docs/acceptance.md).
 
 Prerequisites:
 - Your existing Databricks Free Edition workspace and Unity Catalog catalog named `workspace`. Use the catalog you actually own if its name differs.

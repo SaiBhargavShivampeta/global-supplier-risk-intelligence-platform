@@ -1,0 +1,14 @@
+# Local credentials, environments and generated analysis
+.env
+.env.*
+!.env.example
+.databrickscfg
+.databricks/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+node_modules/
+data/

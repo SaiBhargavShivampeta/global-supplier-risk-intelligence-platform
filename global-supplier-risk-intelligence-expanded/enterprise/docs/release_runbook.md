@@ -2,7 +2,7 @@
 
 ## Resume the existing Databricks workspace
 
-Start with [read-only verification](verification.md). For recovery after approval, notebook 99 uses existing Bronze, Silver, supplier history and Gold. It can run 05 if scoring data is missing and 06 if a finished matching batch is missing. It republishes governance and control tower outputs. It assumes a fixed snapshot and a single writer. Do not use it to refresh changed inputs.
+Start with [read-only verification](acceptance.md). For recovery after approval, notebook 99 uses existing Bronze, Silver, supplier history and Gold. It can run 05 if scoring data is missing and 06 if a finished matching batch is missing. It republishes governance and control tower outputs. It assumes a fixed snapshot and a single writer. Do not use it to refresh changed inputs.
 
 The existing private draft is linked in the enterprise README. Its monitoring dataset also requires notebook 09 outputs. Keep publication and sharing separate from validation.
 
@@ -22,4 +22,4 @@ The bundle declares two jobs. The current dev plan creates duplicates of the nat
 
 ## Verification
 
-See [execution evidence](verification.md) for workspace commands, synthetic findings and open gates.
+See [execution evidence](acceptance.md) for workspace commands, synthetic findings and open gates.

@@ -1,4 +1,4 @@
-# Enterprise track — requirements and design (v0.2)
+# Enterprise architecture and acceptance criteria
 
 ## Business case and users
 
@@ -17,33 +17,40 @@ An illustrative manufacturer purchases components across regions and suppliers. 
 ## Current topology
 
 ```mermaid
-flowchart LR
-  ERP[ERP orders] --> LAND[Immutable arrival partitions]
-  SCM[Supplier change feed] --> LAND
-  WMS[Logistics events] --> LAND
-  QMS[Quality inspections] --> LAND
-  FIN[Invoice events] --> LAND
-  REF[FX reference rates] --> LAND
-  LAND --> B[Bronze append + source metadata]
-  B --> S[02–03 Silver quality and supplier history]
-  S --> Q[Quarantine / reconciliation]
-  S --> G[04 Gold order lines and KPIs]
-  S --> F[05 Features with receipt cutoffs]
-  F --> M[06–07 MLflow and governance]
-  B --> A[09 Logistics arrival feed]
-  A -->|AvailableNow and checkpoint| L[Delta ledger]
-  L -->|Change data feed| E[Event MERGE]
-  E --> H[Shipment MERGE]
-  S -.->|Batch comparison| H
-  H --> R[Replay report]
-  R --> BI
-  G --> BI[08 Control tower views and AI/BI draft]
-  M --> BI
-  OPS[01–08 Manual batch job] -.-> B
-  JOB[09 Native logistics job] -.-> A
-  OPS -.-> S
-  OPS -.-> G
+flowchart TD
+  ERP[Orders and suppliers] --> LAND[Six feeds and manifest]
+  OPS[Shipments and inspections] --> LAND
+  FIN[Invoices and FX] --> LAND
+  LAND --> B[01 Bronze]
+  B --> S[02 Silver quality]
+  S --> Q[Quarantine and duplicates]
+  S --> H[03 Integrity and supplier history]
+  H --> G[04 Gold order lines]
+  H --> F[05 Time-aware features]
+  F --> M[06 Training and predictions]
+  F --> A[Offline challenger]
+  M --> V[07 Governance]
+  V --> U[11 Registry verification]
+  V --> BI[08 Control tower]
+  G --> BI
 ```
+
+### Incremental logistics and isolated verification
+
+```mermaid
+flowchart TD
+  B[Bronze logistics events] --> A[09 Arrival feed]
+  A -->|AvailableNow and checkpoint| L[Delta ledger]
+  L -->|Change data feed| E[Event merge]
+  E --> H[Shipment merge]
+  H --> R[Reconciliation and replay report]
+  S[Silver logistics] --> R
+  R --> D[Dashboard operations panel]
+  G[Gold order lines] -.-> X[12 and 14 Isolated scale tests]
+  T[13 Recovery drill] --> Z[Separate tables and checkpoints]
+```
+
+The batch job runs 01 through 08 in order. The logistics job runs 09 separately. Notebooks 11 through 14 were one-time checks. The two manual jobs do not share a concurrency lock.
 
 ## Engineering decisions
 
@@ -76,4 +83,4 @@ flowchart LR
 
 ## Release boundary
 
-See the [execution record](verification.md) for implemented components, observed results and open acceptance gates. The stream is isolated from Gold procurement facts. Its shipment updates do not automatically refresh the batch dashboard or model.
+See the [current acceptance record](acceptance.md) for implemented components, observed results and open acceptance gates. The stream is isolated from Gold procurement facts. Its shipment updates do not automatically refresh the batch dashboard or model.

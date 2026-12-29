@@ -6,7 +6,9 @@ A synthetic enterprise procurement analytics and predictive-risk portfolio platf
 
 Read the [latest acceptance record and operations guide](docs/acceptance.md), [model card](docs/model_card.md) and [case study](docs/case_study.md) first. The integration records below document earlier revisions.
 
-Start with the [native batch, hosted CI and benchmark results](docs/batch_integration.md), [business findings and interview guide](docs/verification.md) and [architecture diagram](docs/architecture.md). The [private dashboard draft](https://dbc-50ae020a-8523.cloud.databricks.com/dashboardsv3/01f2009df2ce16328d4ff636886d407d) uses existing tables. Use the read-only checks first. Notebook 99 can replace governance tables.
+[Portfolio overview](../../README.md) · [Architecture](docs/architecture.md) · [Dashboard preview](docs/dashboard-preview.png) · [Native integration evidence](docs/batch_integration.md)
+
+The enterprise suite has 47 tests. Its registered model scored ROC AUC 0.544678. The [prototype](../lakehouse/README.md) had seven tests and ROC AUC 0.938851 on a different target. The private AI/BI draft requires workspace access. Notebook 99 can replace governance tables.
 
 ## Architecture and implementation
 
@@ -29,7 +31,7 @@ Start with the [native batch, hosted CI and benchmark results](docs/batch_integr
 | 14 | Generate isolated benchmark files and measure JSON ingestion into Delta |
 | 99 | Resume-only completion workflow |
 
-Versioned deliverables: three-page Databricks AI/BI dashboard, repeatable serverless Lakeflow bundle, CI dependencies and automated tests. Source systems are simulated, not actual external systems. Silver and Gold are full-refresh deterministic processing; Bronze is incremental/replay-safe. The project does not claim production SLAs or real-world model generalization.
+Versioned deliverables: three-page Databricks AI/BI dashboard, validated serverless Lakeflow bundle with deployment withheld to avoid duplicate jobs, CI dependencies and automated tests. Source systems are simulated, not actual external systems. Silver and Gold are full-refresh deterministic processing; Bronze is incremental/replay-safe. The project does not claim production SLAs or real-world model generalization.
 
 ## Documentation
 

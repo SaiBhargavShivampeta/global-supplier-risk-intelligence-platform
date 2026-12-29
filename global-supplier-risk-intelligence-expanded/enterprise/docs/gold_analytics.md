@@ -13,4 +13,4 @@ Metric definitions:
 * Order-cohort month and historical region are dimensions, not shipment/invoice posting-month financial accounting.
 * Supplier/region/facility KPI views and an overdue-order exception view derive from the same single fact. Supplier KPIs are grouped by historical supplier name/region and may have multiple rows per supplier if those attributes change.
 
-Tests execute the shared SQL in SQLite on the seeded fixture, with floating-point tolerance for money. They verify source total reconciliation, cutoff behavior, grain and rates. Spark decimal arithmetic and Delta execution require actual Databricks validation.
+Tests execute the shared SQL in SQLite on the seeded fixture, with floating-point tolerance for money. They verify source total reconciliation, cutoff behavior, grain and rates. The [native batch](batch_integration.md) passed Gold reconciliation and matched the previous 10,000-row fact table.

@@ -1,0 +1,213 @@
+table Supplier
+	lineageTag: 6b3f6fb4-9bfd-5944-aa50-3776c8eb40de
+
+	measure 'Ordered lines' = SUM ( Supplier[Lines] )
+		formatString: #,0
+		lineageTag: 9a63b3c3-9720-591c-b4c8-247442fa4e2e
+
+	measure 'Open overdue' = SUM ( Supplier[Late] )
+		formatString: #,0
+		lineageTag: 5905782a-7543-5b53-a138-83d2343abb4e
+
+	measure 'Committed USD' = SUM ( Supplier[Commitment] )
+		formatString: "$"#,0.00
+		lineageTag: f9a0631c-8e7f-5cb7-aa96-ef1cedf513e2
+
+	measure 'Pending receipt USD' = SUM ( Supplier[Unreceived] )
+		formatString: "$"#,0.00
+		lineageTag: a34710e7-2a56-5d14-b6b4-7c0511b7d5a9
+
+	measure 'Outstanding USD' = SUM ( Supplier[Balance] )
+		formatString: "$"#,0.00
+		lineageTag: e2b765f3-f7c0-5e1f-aadb-d5d0c9f97537
+
+	measure 'Suppliers' = COUNTROWS ( Supplier )
+		formatString: #,0
+		lineageTag: a6799981-d00e-5eff-ba55-34cf9b5ed12d
+
+	measure 'Scored' = COALESCE ( COUNT ( Supplier[Probability] ), 0 )
+		formatString: #,0
+		lineageTag: bd7b1f8e-a687-5b22-9ba4-c4108a12951a
+
+	measure 'Unscored' = [Suppliers] - [Scored]
+		formatString: #,0
+		lineageTag: 9df8c7a7-93e4-584f-a2be-279524f40b34
+
+	measure 'Review alerts' = COALESCE ( CALCULATE ( [Suppliers], KEEPFILTERS ( Supplier[Status] = "REVIEW_ALERT" ) ), 0 )
+		formatString: #,0
+		lineageTag: f0b6b4e5-f67b-5925-a2cb-14e8aa8874ce
+
+	measure 'Coverage' = DIVIDE ( [Scored], [Suppliers] )
+		formatString: 0.00%
+		lineageTag: f4c6da72-cbfb-5af3-9a1e-63aaf0611731
+
+	measure 'Alert share' = DIVIDE ( [Review alerts], [Scored] )
+		formatString: 0.00%
+		lineageTag: 04926c8b-7026-5512-a259-ed9a2e844271
+
+	measure 'Score' = IF ( HASONEVALUE ( Supplier[Supplier] ), SELECTEDVALUE ( Supplier[Probability] ) )
+		formatString: 0.00%
+		lineageTag: 346f9277-9557-5f1b-aaed-f1b8659fc9e0
+
+	measure 'Suppliers overdue' = COALESCE ( COUNTROWS ( FILTER ( Supplier, Supplier[Late] > 0 ) ), 0 )
+		formatString: #,0
+		lineageTag: 990b37c1-59f4-5965-b9e1-ae94059c1227
+
+	measure 'Spend per line' = DIVIDE ( [Committed USD], [Ordered lines] )
+		formatString: "$"#,0.00
+		lineageTag: e8ae8046-05a2-5a33-b938-28b1ce75aa1e
+
+	measure 'Share of selection' = DIVIDE ( [Committed USD], CALCULATE ( [Committed USD], ALLSELECTED ( Supplier ) ) )
+		formatString: 0.00%
+		lineageTag: 904f9606-ed0f-5391-abc6-f840e2dbbbf1
+
+	measure 'Top five share' = VAR TopSuppliers = TOPN ( 5, VALUES ( Supplier[Supplier] ), [Committed USD], DESC, Supplier[Supplier], ASC ) RETURN DIVIDE ( SUMX ( TopSuppliers, [Committed USD] ), [Committed USD] )
+		formatString: 0.00%
+		lineageTag: 54ff138f-641d-55c3-a3c9-4c7509e2ff8c
+
+	measure 'Spend rank' = IF ( ISINSCOPE ( Supplier[Supplier] ), RANKX ( ALLSELECTED ( Supplier[Supplier] ), [Committed USD], , DESC, DENSE ) )
+		formatString: #,0
+		lineageTag: e6859441-5ffb-5c9f-9334-ec74ee56849f
+
+	measure 'Inspect suppliers' = COALESCE ( COUNTROWS ( FILTER ( Supplier, Supplier[Defective] >= 10 ) ), 0 )
+		formatString: #,0
+		lineageTag: a919fdf2-ebdf-50fc-a003-9d9574d9ea12
+
+	measure 'Review priority' = SWITCH ( TRUE (), NOT HASONEVALUE ( Supplier[Supplier] ), BLANK (), [Open overdue] > 0, "Confirm receipt", [Supplier defects] >= 0.10, "Inspect samples", [Outstanding USD] > 0, "Check terms", "Monitor" )
+		lineageTag: 3de0a62c-0b83-5f20-9a15-db46fcdc72df
+
+	measure 'Supplier defects' = IF ( HASONEVALUE ( Supplier[Supplier] ), DIVIDE ( SELECTEDVALUE ( Supplier[Defective] ), 100 ) )
+		formatString: 0.00%
+		lineageTag: 18cf7c76-3cbc-564c-a588-aa4f9a71e1e9
+
+	measure 'Supplier on time' = IF ( HASONEVALUE ( Supplier[Supplier] ), DIVIDE ( SELECTEDVALUE ( Supplier[Timely] ), 100 ) )
+		formatString: 0.00%
+		lineageTag: ed6d1369-007d-5a69-9b6b-ed01b545ef11
+
+	measure 'Scored spend' = CALCULATE ( [Committed USD], KEEPFILTERS ( NOT ISBLANK ( Supplier[Probability] ) ) )
+		formatString: "$"#,0.00
+		lineageTag: 7cfad0c2-e464-5fd1-af91-e20b71a65e5f
+
+	measure 'Unscored overdue' = CALCULATE ( [Open overdue], KEEPFILTERS ( Supplier[Status] = "NOT_SCORED" ) )
+		formatString: #,0
+		lineageTag: 1f503584-96d3-5ea7-b3a1-877b78e575a7
+
+	column 'Supplier'
+		dataType: string
+		lineageTag: 499d307e-02c9-52ff-b938-9bed13891f2b
+		summarizeBy: none
+		sourceColumn: supplier_id
+
+	column 'Company'
+		dataType: string
+		lineageTag: 0aa46fed-ddde-5e85-b243-63ae006c9be4
+		summarizeBy: none
+		sourceColumn: supplier_name
+
+	column 'Region'
+		dataType: string
+		lineageTag: 8aa5122d-77d8-5b26-b681-febe82174cca
+		summarizeBy: none
+		sourceColumn: region
+
+	column 'Country'
+		dataType: string
+		lineageTag: 30700f4d-5360-510d-96a3-9a9d9de13200
+		summarizeBy: none
+		sourceColumn: country_code
+
+	column 'Category'
+		dataType: string
+		lineageTag: d67176e1-b5a8-541c-ac6d-8fe9db641edb
+		summarizeBy: none
+		sourceColumn: category
+
+	column 'Lines'
+		dataType: int64
+		isHidden
+		lineageTag: 043369fb-dd7d-5418-9441-dd68646ed2d2
+		summarizeBy: none
+		sourceColumn: order_lines
+
+	column 'Late'
+		dataType: int64
+		isHidden
+		lineageTag: 7c596b6f-8a27-5ccc-9f87-cd9fe83061e4
+		summarizeBy: none
+		sourceColumn: overdue_open_lines
+
+	column 'Timely'
+		dataType: double
+		isHidden
+		lineageTag: 45ed9e08-2781-570c-ac75-e43129b4fa79
+		summarizeBy: none
+		sourceColumn: on_time_complete_pct
+
+	column 'Defective'
+		dataType: double
+		isHidden
+		lineageTag: 101a6c6e-3e29-5c1c-bebe-a3d5d3366100
+		summarizeBy: none
+		sourceColumn: defect_pct
+
+	column 'Commitment'
+		dataType: double
+		isHidden
+		lineageTag: 05047db5-c037-5c75-8b73-35c43f25ccf2
+		summarizeBy: none
+		sourceColumn: committed_usd
+
+	column 'Unreceived'
+		dataType: double
+		isHidden
+		lineageTag: 098b251f-3125-5442-8f6b-fdd32b0782a2
+		summarizeBy: none
+		sourceColumn: undelivered_commitment_usd
+
+	column 'Balance'
+		dataType: double
+		isHidden
+		lineageTag: 68371b07-3cf9-5c66-8618-04dceb857869
+		summarizeBy: none
+		sourceColumn: outstanding_invoice_usd
+
+	column 'Prediction'
+		dataType: string
+		lineageTag: 83b21f2d-8038-59fb-8b0b-59486fa2379b
+		summarizeBy: none
+		sourceColumn: prediction_at
+
+	column 'Probability'
+		dataType: double
+		isHidden
+		lineageTag: c7908f29-e41d-54e1-b785-e7d526f2cc1d
+		summarizeBy: none
+		sourceColumn: risk_probability
+
+	column 'Status'
+		dataType: string
+		lineageTag: 4b48ec47-d229-5904-bace-64f9e8f7b9e2
+		summarizeBy: none
+		sourceColumn: risk_status
+
+	column 'Sensitivity'
+		dataType: string
+		lineageTag: 97d2087f-e363-5cc8-a912-ecdb6ac5c56b
+		summarizeBy: none
+		sourceColumn: top_sensitivity
+
+	column 'Action'
+		dataType: string
+		lineageTag: 931239da-ecd1-51bc-aec5-61b6c43a7930
+		summarizeBy: none
+		sourceColumn: next_action
+
+	partition Supplier = m
+		mode: import
+		source =
+				let
+				    Gold = Json.Document(File.Contents(GoldFile)),
+				    Rows = Table.FromRecords(Gold[suppliers]),
+				    Typed = Table.TransformColumnTypes(Rows, {{"supplier_id", type text}, {"supplier_name", type text}, {"region", type text}, {"country_code", type text}, {"category", type text}, {"order_lines", Int64.Type}, {"overdue_open_lines", Int64.Type}, {"on_time_complete_pct", type number}, {"defect_pct", type number}, {"committed_usd", type number}, {"undelivered_commitment_usd", type number}, {"outstanding_invoice_usd", type number}, {"prediction_at", type text}, {"risk_probability", type number}, {"risk_status", type text}, {"top_sensitivity", type text}, {"next_action", type text}}, "en-US")
+				in
+				    Typed

@@ -1,0 +1,9 @@
+**/.pbi/
+*.pbix
+*.pbit
+*.abf
+*.local.*
+**/cache.abf
+**/localSettings.json
+**/unappliedChanges.json
+data/

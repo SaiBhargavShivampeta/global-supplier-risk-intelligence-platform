@@ -4,6 +4,12 @@
 
 An illustrative manufacturer purchases components across regions and suppliers. Procurement needs daily risk triage, logistics needs shipment exceptions, quality engineers need defect visibility, finance needs invoice exposure, and data engineers need reliable replay and lineage. All generated records are synthetic.
 
+### Power BI Import architecture
+
+The [Power BI project](../../powerbi/control-tower/README.md) consumes four existing enterprise Gold views through the dashboard query definitions. The authenticated CLI can request those views when warehouse compute is available. The verified local path reads the prior enterprise dashboard export. Both paths enforce the release controls before writing a local JSON file. Power Query imports four tables and 37 explicit measures serve six PBIR pages. The Desktop project and PBIX with cached rows stay local.
+
+Supplier filters open overdue lines by supplier ID in one direction. Monthly aggregates and the portfolio overview retain their original grains as independent tables. Supplier percentages are never added or averaged to derive overall performance. See the [data dictionary](../../powerbi/control-tower/DICTIONARY.md) for the filter and denominator rules.
+
 ### Questions the platform must answer
 
 | Persona | Decision | Required information |

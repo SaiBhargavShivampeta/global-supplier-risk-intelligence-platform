@@ -1,0 +1,77 @@
+table Cohort
+	lineageTag: 82112f29-1415-5871-bb0f-1824b8f72f40
+
+	measure 'Monthly on time' = IF ( HASONEVALUE ( Cohort[Month] ), DIVIDE ( SELECTEDVALUE ( Cohort[Timely] ), 100 ) )
+		formatString: 0.00%
+		lineageTag: 97c1d74a-38e2-547a-bb18-c14be24b8f77
+
+	measure 'Monthly defects' = IF ( HASONEVALUE ( Cohort[Month] ), DIVIDE ( SELECTEDVALUE ( Cohort[Defective] ), 100 ) )
+		formatString: 0.00%
+		lineageTag: 1f663aa5-b82d-51fe-9b1a-768de7639732
+
+	measure 'Monthly spend' = SUM ( Cohort[Commitment] )
+		formatString: "$"#,0.00
+		lineageTag: 3d9999ab-9cf0-5501-8655-8978f05931be
+
+	measure 'Monthly lines' = SUM ( Cohort[Lines] )
+		formatString: #,0
+		lineageTag: feb7b60b-9aa6-5a42-932e-c0ec48a664f3
+
+	measure 'Monthly overdue' = SUM ( Cohort[Late] )
+		formatString: #,0
+		lineageTag: 0116230f-0d07-5b56-a950-658026bf18d2
+
+	measure 'Prior month change' = VAR SelectedMonth = SELECTEDVALUE ( Cohort[Month] ) VAR PrevMonth = MAXX ( FILTER ( ALL ( Cohort ), Cohort[Month] < SelectedMonth ), Cohort[Month] ) VAR PriorValue = CALCULATE ( [Monthly spend], REMOVEFILTERS ( Cohort ), Cohort[Month] = PrevMonth ) RETURN IF ( NOT ISBLANK ( SelectedMonth ), DIVIDE ( [Monthly spend] - PriorValue, PriorValue ) )
+		formatString: 0.00%
+		lineageTag: 2d9dc59b-a81a-5edb-a521-3d85b596b459
+
+	column 'Month'
+		dataType: string
+		lineageTag: 17fd835a-2714-53d6-87b2-f5f4f69acc9e
+		summarizeBy: none
+		sourceColumn: order_month
+
+	column 'Lines'
+		dataType: int64
+		isHidden
+		lineageTag: c8d0e40c-9fab-51aa-82d9-4d89b3337526
+		summarizeBy: none
+		sourceColumn: order_lines
+
+	column 'Timely'
+		dataType: double
+		isHidden
+		lineageTag: afc6e484-996f-5b62-a125-b9de22bf5216
+		summarizeBy: none
+		sourceColumn: on_time_complete_pct
+
+	column 'Defective'
+		dataType: double
+		isHidden
+		lineageTag: 02223df2-f9a3-5683-9e8f-aa35ad13e38c
+		summarizeBy: none
+		sourceColumn: defect_pct
+
+	column 'Commitment'
+		dataType: double
+		isHidden
+		lineageTag: f706725c-2893-56ed-bb6b-12638dcf4b03
+		summarizeBy: none
+		sourceColumn: committed_usd
+
+	column 'Late'
+		dataType: int64
+		isHidden
+		lineageTag: c9ff09f4-19de-5efb-864b-489e1b3796e6
+		summarizeBy: none
+		sourceColumn: overdue_open_lines
+
+	partition Cohort = m
+		mode: import
+		source =
+				let
+				    Gold = Json.Document(File.Contents(GoldFile)),
+				    Rows = Table.FromRecords(Gold[monthly]),
+				    Typed = Table.TransformColumnTypes(Rows, {{"order_month", type text}, {"order_lines", Int64.Type}, {"on_time_complete_pct", type number}, {"defect_pct", type number}, {"committed_usd", type number}, {"overdue_open_lines", Int64.Type}}, "en-US")
+				in
+				    Typed

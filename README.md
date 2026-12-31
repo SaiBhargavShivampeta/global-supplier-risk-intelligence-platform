@@ -4,6 +4,14 @@
 
 [Case study](global-supplier-risk-intelligence-expanded/enterprise/docs/case_study.md) · [Execution evidence](global-supplier-risk-intelligence-expanded/enterprise/docs/acceptance.md) · [Model card](global-supplier-risk-intelligence-expanded/enterprise/docs/model_card.md) · [Enterprise code](global-supplier-risk-intelligence-expanded/enterprise/) · [CI history](https://github.com/SaiBhargavShivampeta/global-supplier-risk-intelligence-platform/actions/workflows/enterprise-source-ci.yml)
 
+## Power BI control tower
+
+![Executive Power BI page with completion trends, invoice exposure and the supplier call queue](global-supplier-risk-intelligence-expanded/powerbi/control-tower/screens/executive.png)
+
+**26 of the 28 overdue lines belong to unscored suppliers.** Explore six native Power BI pages, drill into supplier exceptions and compare overdue commitments with invoice balances. The [report guide and screenshots](global-supplier-risk-intelligence-expanded/powerbi/control-tower/README.md) cover the PBIP source, 37 [DAX measures](global-supplier-risk-intelligence-expanded/powerbi/control-tower/MEASURES.md) and verified Desktop interactions. Desktop refreshed in Import mode from the prior enterprise Gold export. Live warehouse refresh remains unverified. Local PBIX and data files stay out of Git.
+
+### Companion dashboards
+
 ![Supplier dashboard with delivery trends, invoice balances and an overdue review queue](global-supplier-risk-intelligence-expanded/enterprise/docs/dashboard-preview.png)
 
 *Interactive HTML report, captured in Edge using synthetic data.* Select a region, switch between monthly delivery and defect rates, then drill into a supplier's overdue lines. The [report template](global-supplier-risk-intelligence-expanded/enterprise/dashboards/review.template.html) needs an export to populate it. The separate [Databricks AI/BI definition](global-supplier-risk-intelligence-expanded/enterprise/dashboards/supplier_control_tower.lvdash.json) has three pages, ten tested queries and 23 widgets. Its private draft still needs browser and viewer access checks.

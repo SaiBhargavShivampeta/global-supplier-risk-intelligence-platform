@@ -1,0 +1,45 @@
+table Portfolio
+	lineageTag: 29c25103-2314-58af-b070-1ebaa518daf8
+
+	measure 'Unit fill' = DIVIDE ( SELECTEDVALUE ( Portfolio[Fill] ), 100 )
+		formatString: 0.00%
+		lineageTag: 9085b549-7746-5114-a47a-5b567189cf77
+
+	measure 'On time' = DIVIDE ( SELECTEDVALUE ( Portfolio[Timely] ), 100 )
+		formatString: 0.00%
+		lineageTag: 096975df-86ec-5ae4-bfb4-3dcd01adc6bc
+
+	measure 'Defect rate' = DIVIDE ( SELECTEDVALUE ( Portfolio[Defective] ), 100 )
+		formatString: 0.00%
+		lineageTag: f87d1e62-ca5c-514d-84d1-681bdd84d1d6
+
+	column 'Fill'
+		dataType: double
+		isHidden
+		lineageTag: fdf0880d-5b25-5076-9ba0-6ae9bdbacbde
+		summarizeBy: none
+		sourceColumn: fill_pct
+
+	column 'Timely'
+		dataType: double
+		isHidden
+		lineageTag: 1d687cf8-bdd9-526d-b009-41765ad6cafb
+		summarizeBy: none
+		sourceColumn: on_time_complete_pct
+
+	column 'Defective'
+		dataType: double
+		isHidden
+		lineageTag: 3bde456c-1e5d-5c74-81a8-75ed15537756
+		summarizeBy: none
+		sourceColumn: defect_pct
+
+	partition Portfolio = m
+		mode: import
+		source =
+				let
+				    Gold = Json.Document(File.Contents(GoldFile)),
+				    Rows = Table.FromRecords(Gold[overview]),
+				    Typed = Table.TransformColumnTypes(Rows, {{"fill_pct", type number}, {"on_time_complete_pct", type number}, {"defect_pct", type number}}, "en-US")
+				in
+				    Typed

@@ -1,0 +1,71 @@
+table Overdue
+	lineageTag: eb4174f6-23eb-553b-ad82-14684f0b652f
+
+	measure 'Overdue lines' = COUNTROWS ( Overdue )
+		formatString: #,0
+		lineageTag: 241a1c54-3cd5-5342-861e-ac17f9123575
+
+	measure 'Units due' = SUM ( Overdue[Units] )
+		formatString: #,0
+		lineageTag: 2138b06a-3e05-5f77-8c94-5378fd82e05e
+
+	measure 'Overdue USD' = SUM ( Overdue[Exposure] )
+		formatString: "$"#,0.00
+		lineageTag: 47241d57-2cd7-5a12-a937-f525aae4c25b
+
+	measure 'Suppliers due' = DISTINCTCOUNT ( Overdue[SupplierKey] )
+		formatString: #,0
+		lineageTag: 52e7cbb8-f638-59ec-91d6-99ddd4f25fff
+
+	measure 'Review per line' = DIVIDE ( [Overdue USD], [Overdue lines] )
+		formatString: "$"#,0.00
+		lineageTag: 4a363660-8607-525e-a5bb-adb651006f04
+
+	column 'Line'
+		dataType: string
+		lineageTag: 9e10219a-0e1c-5031-8fa4-ca25b037c337
+		summarizeBy: none
+		sourceColumn: order_line_id
+
+	column 'SupplierKey'
+		dataType: string
+		isHidden
+		lineageTag: 01cfb304-212d-51b8-9a86-63b72024bb1c
+		summarizeBy: none
+		sourceColumn: supplier_id
+
+	column 'Facility'
+		dataType: string
+		lineageTag: 2bd65165-99fe-533f-96a7-bc6998b72525
+		summarizeBy: none
+		sourceColumn: facility_id
+
+	column 'Promise'
+		dataType: string
+		lineageTag: 27376e8f-1a59-570b-981a-351e7a1eab87
+		summarizeBy: none
+		sourceColumn: promised_at
+
+	column 'Units'
+		dataType: int64
+		isHidden
+		lineageTag: 59c8814f-14e5-572f-98e6-8cfc48d6edde
+		summarizeBy: none
+		sourceColumn: remaining_units
+
+	column 'Exposure'
+		dataType: double
+		isHidden
+		lineageTag: 301b617e-34f7-5780-9998-4bbd8097cd74
+		summarizeBy: none
+		sourceColumn: undelivered_commitment_usd
+
+	partition Overdue = m
+		mode: import
+		source =
+				let
+				    Gold = Json.Document(File.Contents(GoldFile)),
+				    Rows = Table.FromRecords(Gold[overdue]),
+				    Typed = Table.TransformColumnTypes(Rows, {{"order_line_id", type text}, {"supplier_id", type text}, {"facility_id", type text}, {"promised_at", type text}, {"remaining_units", Int64.Type}, {"undelivered_commitment_usd", type number}}, "en-US")
+				in
+				    Typed

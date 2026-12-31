@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Procurement | Supplier review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3f5;color:#102f40;font:15px 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}main{max-width:1400px;margin:auto;padding:2.5vw}header,.row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}header{background:#10384a;color:white;padding:26px 30px;border-radius:16px}h1,h2,p{margin:0}h1{font-size:32px;letter-spacing:-1px}h2{font-size:19px}p,small{color:#516b78;font-size:14px}header small{color:#a9e4dd}section,article{background:white;border:1px solid #d9e3e8;border-radius:14px;padding:20px;min-width:0}section,.grid{margin-top:16px}.grid{display:grid;gap:14px;grid-template-columns:repeat(5,1fr)}.pair{grid-template-columns:1fr 1fr}strong{display:block;font-size:26px;margin-top:6px}button,select,input{font:inherit;color:inherit;background:white;border:1px solid #b6c9cf;border-radius:7px;padding:8px 12px;max-width:100%}button,select{cursor:pointer}button:hover,button:focus{background:#dbf3ef}.bar{display:grid;grid-template-columns:110px 1fr 80px;align-items:center;border:none;width:100%;text-align:left;margin-top:5px;padding:7px 0;font-size:14px}.bar i{height:13px;border-radius:3px;background:#0f827c}.bar b{text-align:right}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:right;padding:11px;border-bottom:1px solid #e4eaee;font-size:14px}th{position:sticky;top:0;background:#eaf2f4;color:#436070}td:first-child,td:last-child,th:first-child,th:last-child{text-align:left}.scroll{overflow:auto;max-height:405px;margin-top:12px}#note{padding:13px;background:#fdf1d6;color:#654813;margin:12px 0;border-radius:7px}svg{width:100%;max-height:170px}#detail{margin-top:12px;line-height:1.6;color:#104b52}.filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.filters input{width:190px}article p{margin:8px 0}td button{border:0;color:#006d69;font-weight:600;padding:3px}#trend{color:#006d69} @media(max-width:940px){.grid{grid-template-columns:repeat(2,1fr)}.pair{grid-template-columns:1fr}strong{font-size:21px}section,article{padding:14px}h1{font-size:25px}}
+</style>
+<main>
+<header><div><small>GLOBAL PROCUREMENT  /  SYNTHETIC PORTFOLIO</small><h1>Supplier performance</h1></div><div>Jan 2024 – Dec 2025<br><small>Scores as of 1 Jan 2026</small></div></header>
+<div id="kpis" class="grid"></div>
+<div class="grid pair"><article><div class="row"><h2>Delivery and quality</h2><select id="metric" aria-label="Trend"><option value="on_time_complete_pct">On time and complete</option><option value="defect_pct">Defective units</option></select></div><p>Monthly rate · all suppliers</p><div id="trend"></div><input aria-label="Month" id="month" type="range" min="0" max="23" value="23" style="width:100%"><div id="point"></div></article>
+<article><h2>Outstanding invoices by region</h2><p>Select a region to filter the review queue. Check payment terms before escalating.</p><div id="bars"></div></article></div>
+<section><div class="row"><h2>Supplier review queue</h2><b id="count"></b></div>
+<div id="note"></div>
+<div class="filters"><input id="search" aria-label="Search suppliers" placeholder="Supplier name or ID"><select id="region" aria-label="Region"><option value="">All regions</option></select><select id="scope" aria-label="Review group"><option value="">All suppliers</option><option>Overdue</option><option>Scored</option><option>Unscored</option></select><select id="sort" aria-label="Priority"><option value="overdue_open_lines">Most overdue lines</option><option value="outstanding_invoice_usd">Highest balance</option><option value="defect_pct">Highest defect rate</option><option value="risk_probability_pct">Highest model score</option></select><button id="reset">Reset</button></div>
+<p id="detail" aria-live="polite"></p>
+<div class="scroll"><table><thead><tr><th>Supplier</th><th>Region</th><th>Outstanding</th><th>Overdue</th><th>On time</th><th>Defects</th><th>Risk</th><th>Suggested review</th></tr></thead><tbody id="body"></tbody></table></div>
+<p>Click a supplier for overdue order details. The 10% defect threshold is an illustrative review rule. Amounts in USD.</p></section>
+</main>
+<script>
+const data=__DATA__,o=data.overview[0],el=id=>document.getElementById(id),usd=x=>'$'+Number(x).toLocaleString('en-US',{maximumFractionDigits:0}),pct=x=>x==null?'—':Number(x).toFixed(1)+'%',mill=x=>'$'+(+x/1e6).toFixed(2)+'M';
+function add(parent,tag,text){const n=document.createElement(tag);n.textContent=text;parent.append(n);return n}
+for(const [label,value] of Object.entries({'Committed':mill(o.committed_usd),'Outstanding':mill(o.outstanding_invoice_usd),'Unit fill':o.fill_pct+'%','On time and complete':o.on_time_complete_pct+'%','Defective units':o.defect_pct+'%'})){let a=add(el('kpis'),'article','');add(a,'small',label);add(a,'strong',value)}
+el('note').textContent=o.review_alerts+' of '+o.scored_suppliers+' scored suppliers flagged · '+o.not_scored+' unscored. Prioritize confirmed issues. Scores are experimental.';
+const regions=data.regional.sort((a,b)=>b.outstanding_invoice_usd-a.outstanding_invoice_usd);
+for(let r of regions){add(el('region'),'option',r.region);let b=add(el('bars'),'button','');b.className='bar';add(b,'span',r.region);add(b,'i','').style.width=(100*r.outstanding_invoice_usd/regions[0].outstanding_invoice_usd)+'%';add(b,'b',mill(r.outstanding_invoice_usd));b.onclick=()=>{el('region').value=r.region;refresh()}}
+function draw(){
+ const m=el('metric').value,a=data.monthly.map(x=>+x[m]),i=+el('month').value,top=Math.ceil(Math.max(...a)/10)*10;
+ const xy=j=>[42+475*j/(a.length-1),135-120*a[j]/top];
+ el('trend').innerHTML='<svg viewBox="0 0 540 157" role="img" aria-label="Monthly percentage trend">'+[0,.5,1].map(v=>'<path d="M42 '+(135-120*v)+'h480" stroke="#dce7ea"/><text x="0" y="'+(139-120*v)+'" font-size="12">'+v*top+'%</text>').join('')+'<polyline fill="none" stroke="#087c77" stroke-width="3" points="'+a.map((_,j)=>xy(j).join(',')).join(' ')+'"/><circle cx="'+xy(i)[0]+'" cy="'+xy(i)[1]+'" r="6" fill="#cf632c"/><text x="42" y="154" font-size="12">Jan 2024</text><text x="470" y="154" font-size="12">Dec 2025</text></svg>';
+ const row=data.monthly[i];el('point').textContent=row.order_month+'  ·  '+pct(a[i])+'  ·  '+row.order_lines+' lines  ·  '+mill(row.committed_usd)+' committed'
+}
+function refresh(){
+ let rows=data.suppliers.filter(r=>(!el('region').value||r.region===el('region').value)&&(r.supplier_id+' '+r.supplier_name).toLowerCase().includes(el('search').value.toLowerCase())&&[true,+r.overdue_open_lines>0,r.risk_probability!=null,r.risk_probability==null][el('scope').selectedIndex]);
+ let k=el('sort').value;rows.sort((a,b)=>(b[k]??-1)-(a[k]??-1));el('count').textContent=rows.length+' suppliers · '+usd(rows.reduce((x,r)=>x+Number(r.outstanding_invoice_usd),0))+' outstanding';
+ el('body').replaceChildren();el('detail').textContent=rows.length?'':'No matches. Reset filters to see all suppliers.';
+ for(let r of rows){let tr=add(el('body'),'tr',''),b=add(add(tr,'td',''),'button',r.supplier_id);
+ b.onclick=()=>{let orders=data.overdue.filter(x=>x.supplier_id===r.supplier_id);el('detail').textContent=r.supplier_name+' · '+r.category+' · '+r.next_action+' · '+(orders.map(x=>x.order_line_id+' / '+x.remaining_units+' units / '+usd(x.undelivered_commitment_usd)).join(' · ')||'No open overdue lines')};
+ for(let v of [r.region,usd(r.outstanding_invoice_usd),r.overdue_open_lines,pct(r.on_time_complete_pct),pct(r.defect_pct),r.risk_probability==null?'Unscored':pct(r.risk_probability_pct),r.next_action])add(tr,'td',v)}
+}
+for(let id of ['region','scope','search','sort'])el(id).oninput=refresh;
+el('reset').onclick=()=>{el('search').value='';for(let id of ['region','scope','sort'])el(id).selectedIndex=0;refresh()};
+el('metric').oninput=el('month').oninput=draw;draw();refresh()
+</script></html>

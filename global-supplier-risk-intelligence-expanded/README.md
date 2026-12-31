@@ -1,4 +1,7 @@
-# Global Supplier Risk Intelligence Platform
+# Supplier risk | Original reference project
+
+For the current Databricks case study, see the [portfolio overview](../README.md) and [enterprise acceptance record](enterprise/docs/acceptance.md). This directory describes the earlier local pipeline. Its Power BI sample CSVs support the included report setup guide.
+
 
 **Portfolio/reference implementation** | Python · PySpark · scikit-learn · Snowflake SQL · Azure Data Factory JSON · Power BI-ready CSVs
 
@@ -11,7 +14,7 @@
 - Snowflake SQL dimensional schema, metric views, and analytical queries.
 - Azure Data Factory example orchestration with placeholders to be configured by the user.
 - A train/test ML workflow: predict *future high-risk supplier months* using only prior-window supplier features. Synthetic labels are **illustrative, not validated real-world risk predictions**.
-- Streamlit dashboard, report specification, DAX measures, CI checks, and automated tests.
+- Streamlit dashboard, report specification, DAX measures and local pytest checks. The two hosted workflows target the separate lakehouse and enterprise directories.
 
 ## Architecture
 ```text
@@ -40,7 +43,7 @@ python -m src.export_powerbi
 python -m pytest -q
 streamlit run dashboard/app.py
 ```
-All scripts use relative `data/` paths and have no cloud dependencies. Run commands in order. The synthetic generator creates input files which are gitignored; the repository includes a small **ready-to-open** example report extract under `powerbi/sample_data/`.
+The local Python scripts use relative `data/` paths and have no cloud dependencies. Run commands in order. The synthetic generator creates input files which are gitignored; the repository includes a small **ready-to-open** example report extract under `powerbi/sample_data/`.
 
 ### Key outputs
 - `data/raw/orders.csv`, `data/raw/suppliers.csv`: raw synthetic input.
@@ -68,4 +71,4 @@ Use **Get Data → Text/CSV** to import CSVs in `powerbi/sample_data/` immediate
 6. Open Power BI Desktop dashboard or `dashboard/app.py`; filter suppliers and drill into metrics.
 
 ## Cloud setup disclaimer
-ADF linked service names, storage endpoints, Snowflake connections, and Databricks clusters must be configured with your own resources. Do not commit credentials. No cloud resources are created by this repository.
+ADF linked service names, storage endpoints, Snowflake connections, and Databricks clusters must be configured with your own resources. Do not commit credentials. The local quick start creates no cloud resources.

@@ -1,0 +1,1392 @@
+{
+  "datasets": [
+    {
+      "name": "operations",
+      "displayName": "Operations",
+      "queryLines": [
+        "WITH coverage AS (\n",
+        "  SELECT count(*) AS scored, count_if(alert) AS alerts, max(scored_at) AS scored_at\n",
+        "  FROM workspace.enterprise_gold.supplier_risk_predictions\n",
+        "), drift AS (\n",
+        "  SELECT count_if(coalesce(status,'UNKNOWN') <> 'STABLE') AS review_features,\n",
+        "         count(DISTINCT feature) AS monitored\n",
+        "  FROM workspace.enterprise_gold.model_feature_monitoring\n",
+        "), replay AS (\n",
+        "  SELECT max(completed_at) AS stream_checked_at,\n",
+        "    count(*) = 1 AND max(stream_new_rows) = 0 AND max(cdf_new_rows) = 0 AS replay_ok\n",
+        "  FROM workspace.enterprise_streaming.stream_run_report WHERE stage = 'replay_no_new_data'\n",
+        "), model AS (\n",
+        "  SELECT CASE WHEN count(*) = 1 THEN max(registry_status) ELSE 'CHECK_GOVERNANCE' END AS registry_status\n",
+        "  FROM workspace.enterprise_gold.model_governance\n",
+        ")\n",
+        "SELECT CASE WHEN scored = 0 OR alerts = scored OR review_features > 0 OR monitored <> 11\n",
+        "                 OR NOT coalesce(replay_ok,false)\n",
+        "                 OR coalesce(registry_status,'UNKNOWN') NOT IN ('REGISTERED','REUSED')\n",
+        "            THEN 1 ELSE 0 END AS needs_review,\n",
+        "       scored, alerts, review_features, registry_status, scored_at, stream_checked_at, replay_ok\n",
+        "FROM coverage CROSS JOIN drift CROSS JOIN replay CROSS JOIN model\n"
+      ]
+    },
+    {
+      "name": "overview",
+      "displayName": "Overview",
+      "queryLines": [
+        "SELECT * FROM workspace.enterprise_gold.control_tower_overview"
+      ]
+    },
+    {
+      "name": "monthly",
+      "displayName": "Monthly",
+      "queryLines": [
+        "SELECT * FROM workspace.enterprise_gold.control_tower_monthly ORDER BY order_month"
+      ]
+    },
+    {
+      "name": "suppliers",
+      "displayName": "Suppliers",
+      "queryLines": [
+        "SELECT *, CASE\n",
+        "          WHEN overdue_open_lines>0 THEN 'Confirm receipt and recovery date'\n",
+        "          WHEN defect_pct>=10 THEN 'Review inspection samples'\n",
+        "          WHEN outstanding_invoice_usd>0 THEN 'Verify invoice terms with finance'\n",
+        "          ELSE 'Monitor next delivery' END AS next_action\n",
+        "          FROM workspace.enterprise_gold.control_tower_suppliers\n",
+        "          ORDER BY overdue_open_lines DESC, outstanding_invoice_usd DESC, supplier_id"
+      ]
+    },
+    {
+      "name": "risk_top",
+      "displayName": "Risk Top",
+      "queryLines": [
+        "SELECT supplier_id,risk_probability_pct FROM workspace.enterprise_gold.control_tower_suppliers WHERE risk_probability IS NOT NULL ORDER BY risk_probability DESC LIMIT 12"
+      ]
+    },
+    {
+      "name": "regional",
+      "displayName": "Regional",
+      "queryLines": [
+        "SELECT region, SUM(committed_usd) AS committed_usd, SUM(outstanding_invoice_usd) AS outstanding_invoice_usd, SUM(undelivered_commitment_usd) AS undelivered_commitment_usd FROM workspace.enterprise_gold.region_monthly_kpis GROUP BY region"
+      ]
+    },
+    {
+      "name": "quality",
+      "displayName": "Quality",
+      "queryLines": [
+        "SELECT * FROM workspace.enterprise_gold.control_tower_pipeline_quality ORDER BY source_system"
+      ]
+    },
+    {
+      "name": "governance",
+      "displayName": "Governance",
+      "queryLines": [
+        "SELECT * FROM workspace.enterprise_gold.model_governance"
+      ]
+    },
+    {
+      "name": "drift",
+      "displayName": "Drift",
+      "queryLines": [
+        "SELECT * FROM workspace.enterprise_gold.model_feature_monitoring ORDER BY psi DESC NULLS LAST"
+      ]
+    },
+    {
+      "name": "overdue",
+      "displayName": "Overdue",
+      "queryLines": [
+        "SELECT order_line_id,supplier_id,facility_id,promised_at,remaining_units,undelivered_commitment_usd FROM workspace.enterprise_gold.overdue_order_lines ORDER BY undelivered_commitment_usd DESC LIMIT 100"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "executive",
+      "displayName": "Executive overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "executive_kpi_order_lines",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "overview",
+                  "fields": [
+                    {
+                      "name": "order_lines",
+                      "expression": "MAX(`order_lines`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "order_lines",
+                  "displayName": "Purchase order lines"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Purchase order lines"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "executive_kpi_committed_usd",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "overview",
+                  "fields": [
+                    {
+                      "name": "committed_usd",
+                      "expression": "MAX(`committed_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "committed_usd",
+                  "displayName": "Committed USD",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Committed USD"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "executive_kpi_fill_pct",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "overview",
+                  "fields": [
+                    {
+                      "name": "fill_pct",
+                      "expression": "MAX(`fill_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "fill_pct",
+                  "displayName": "Fill rate (%)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Fill rate (%)"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "executive_kpi_on_time_complete_pct",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "overview",
+                  "fields": [
+                    {
+                      "name": "on_time_complete_pct",
+                      "expression": "MAX(`on_time_complete_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "on_time_complete_pct",
+                  "displayName": "On-time complete (%)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "On-time complete (%)"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "executive_kpi_outstanding_invoice_usd",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "overview",
+                  "fields": [
+                    {
+                      "name": "outstanding_invoice_usd",
+                      "expression": "MAX(`outstanding_invoice_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "outstanding_invoice_usd",
+                  "displayName": "Outstanding USD",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Outstanding USD"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "executive_kpi_overdue_open_lines",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "overview",
+                  "fields": [
+                    {
+                      "name": "overdue_open_lines",
+                      "expression": "MAX(`overdue_open_lines`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "overdue_open_lines",
+                  "displayName": "Overdue open lines"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Overdue open lines"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "executive_kpi_defect_pct",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "overview",
+                  "fields": [
+                    {
+                      "name": "defect_pct",
+                      "expression": "MAX(`defect_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "defect_pct",
+                  "displayName": "Defective units (%)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Defective units (%)"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "executive_kpi_review_alerts",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "overview",
+                  "fields": [
+                    {
+                      "name": "review_alerts",
+                      "expression": "MAX(`review_alerts`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "review_alerts",
+                  "displayName": "Supplier review alerts"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Supplier review alerts"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "executive_monthly_delivery",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "monthly",
+                  "fields": [
+                    {
+                      "name": "order_month",
+                      "expression": "`order_month`"
+                    },
+                    {
+                      "name": "on_time_complete_pct",
+                      "expression": "`on_time_complete_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "showTitle": true,
+                "title": "Monthly on-time completion (%)"
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "order_month",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "on_time_complete_pct",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "executive_monthly_quality",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "monthly",
+                  "fields": [
+                    {
+                      "name": "order_month",
+                      "expression": "`order_month`"
+                    },
+                    {
+                      "name": "defect_pct",
+                      "expression": "`defect_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "showTitle": true,
+                "title": "Monthly defect rate (%)"
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "order_month",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "defect_pct",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "executive_region_commitment",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "regional",
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "committed_usd",
+                      "expression": "`committed_usd`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "showTitle": true,
+                "title": "Procurement commitment by region (USD)"
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "region",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "committed_usd",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "executive_region_exposure",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "regional",
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "outstanding_invoice_usd",
+                      "expression": "`outstanding_invoice_usd`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "showTitle": true,
+                "title": "Outstanding invoice value by region (USD)"
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "region",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "outstanding_invoice_usd",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 9,
+            "width": 6,
+            "height": 5
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "risk",
+      "displayName": "Supplier risk review",
+      "layout": [
+        {
+          "widget": {
+            "name": "risk_kpi_suppliers",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "overview",
+                  "fields": [
+                    {
+                      "name": "suppliers",
+                      "expression": "MAX(`suppliers`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "suppliers",
+                  "displayName": "Total suppliers"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Total suppliers"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "risk_kpi_scored_suppliers",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "overview",
+                  "fields": [
+                    {
+                      "name": "scored_suppliers",
+                      "expression": "MAX(`scored_suppliers`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "scored_suppliers",
+                  "displayName": "Eligible and scored"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Eligible and scored"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "risk_kpi_not_scored",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "overview",
+                  "fields": [
+                    {
+                      "name": "not_scored",
+                      "expression": "MAX(`not_scored`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "not_scored",
+                  "displayName": "Not scored"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Not scored"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "risk_kpi_review_alerts",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "overview",
+                  "fields": [
+                    {
+                      "name": "review_alerts",
+                      "expression": "MAX(`review_alerts`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "review_alerts",
+                  "displayName": "Review alerts"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Review alerts"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "risk_risk_probability",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "risk_top",
+                  "fields": [
+                    {
+                      "name": "supplier_id",
+                      "expression": "`supplier_id`"
+                    },
+                    {
+                      "name": "risk_probability_pct",
+                      "expression": "`risk_probability_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "showTitle": true,
+                "title": "Top estimated risk probabilities (%)"
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "supplier_id",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "risk_probability_pct",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "risk_supplier_queue",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "suppliers",
+                  "fields": [
+                    {
+                      "name": "supplier_id",
+                      "expression": "`supplier_id`"
+                    },
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "risk_probability_pct",
+                      "expression": "`risk_probability_pct`"
+                    },
+                    {
+                      "name": "on_time_complete_pct",
+                      "expression": "`on_time_complete_pct`"
+                    },
+                    {
+                      "name": "defect_pct",
+                      "expression": "`defect_pct`"
+                    },
+                    {
+                      "name": "overdue_open_lines",
+                      "expression": "`overdue_open_lines`"
+                    },
+                    {
+                      "name": "outstanding_invoice_usd",
+                      "expression": "`outstanding_invoice_usd`"
+                    },
+                    {
+                      "name": "next_action",
+                      "expression": "`next_action`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "showTitle": true,
+                "title": "Review queue \u2022 blank risk means unscored"
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "supplier_id",
+                    "displayName": "Supplier"
+                  },
+                  {
+                    "fieldName": "region",
+                    "displayName": "Region"
+                  },
+                  {
+                    "fieldName": "risk_probability_pct",
+                    "displayName": "Risk %"
+                  },
+                  {
+                    "fieldName": "on_time_complete_pct",
+                    "displayName": "On time %"
+                  },
+                  {
+                    "fieldName": "defect_pct",
+                    "displayName": "Defect %"
+                  },
+                  {
+                    "fieldName": "overdue_open_lines",
+                    "displayName": "Overdue lines"
+                  },
+                  {
+                    "fieldName": "outstanding_invoice_usd",
+                    "displayName": "Outstanding USD"
+                  },
+                  {
+                    "fieldName": "next_action",
+                    "displayName": "Suggested review"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 12,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "risk_overdue_lines",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "overdue",
+                  "fields": [
+                    {
+                      "name": "order_line_id",
+                      "expression": "`order_line_id`"
+                    },
+                    {
+                      "name": "supplier_id",
+                      "expression": "`supplier_id`"
+                    },
+                    {
+                      "name": "facility_id",
+                      "expression": "`facility_id`"
+                    },
+                    {
+                      "name": "promised_at",
+                      "expression": "`promised_at`"
+                    },
+                    {
+                      "name": "remaining_units",
+                      "expression": "`remaining_units`"
+                    },
+                    {
+                      "name": "undelivered_commitment_usd",
+                      "expression": "`undelivered_commitment_usd`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "showTitle": true,
+                "title": "Top overdue purchase orders"
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "order_line_id",
+                    "displayName": "Order line"
+                  },
+                  {
+                    "fieldName": "supplier_id",
+                    "displayName": "Supplier"
+                  },
+                  {
+                    "fieldName": "facility_id",
+                    "displayName": "Facility"
+                  },
+                  {
+                    "fieldName": "promised_at",
+                    "displayName": "Promised"
+                  },
+                  {
+                    "fieldName": "remaining_units",
+                    "displayName": "Remaining units"
+                  },
+                  {
+                    "fieldName": "undelivered_commitment_usd",
+                    "displayName": "Unreceived commitment USD"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 14,
+            "width": 12,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "engineering",
+      "displayName": "Model and pipeline health",
+      "layout": [
+        {
+          "widget": {
+            "name": "engineering_operations",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "operations",
+                  "fields": [
+                    {
+                      "name": "needs_review",
+                      "expression": "`needs_review`"
+                    },
+                    {
+                      "name": "registry_status",
+                      "expression": "`registry_status`"
+                    },
+                    {
+                      "name": "review_features",
+                      "expression": "`review_features`"
+                    },
+                    {
+                      "name": "scored_at",
+                      "expression": "`scored_at`"
+                    },
+                    {
+                      "name": "stream_checked_at",
+                      "expression": "`stream_checked_at`"
+                    },
+                    {
+                      "name": "replay_ok",
+                      "expression": "`replay_ok`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "showTitle": true,
+                "title": "Synthetic monitoring and refresh times"
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "needs_review",
+                    "displayName": "Review (1 = yes)"
+                  },
+                  {
+                    "fieldName": "registry_status",
+                    "displayName": "Registry at review"
+                  },
+                  {
+                    "fieldName": "review_features",
+                    "displayName": "Features to review"
+                  },
+                  {
+                    "fieldName": "scored_at",
+                    "displayName": "Last scoring"
+                  },
+                  {
+                    "fieldName": "stream_checked_at",
+                    "displayName": "Stream check"
+                  },
+                  {
+                    "fieldName": "replay_ok",
+                    "displayName": "Replay passed"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 16,
+            "width": 12,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "engineering_model_review",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "governance",
+                  "fields": [
+                    {
+                      "name": "model_name",
+                      "expression": "`model_name`"
+                    },
+                    {
+                      "name": "test_rows",
+                      "expression": "`test_rows`"
+                    },
+                    {
+                      "name": "test_average_precision",
+                      "expression": "`test_average_precision`"
+                    },
+                    {
+                      "name": "baseline_average_precision",
+                      "expression": "`baseline_average_precision`"
+                    },
+                    {
+                      "name": "test_roc_auc",
+                      "expression": "`test_roc_auc`"
+                    },
+                    {
+                      "name": "benchmark_status",
+                      "expression": "`benchmark_status`"
+                    },
+                    {
+                      "name": "release_status",
+                      "expression": "`release_status`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "showTitle": true,
+                "title": "Model evaluation and release decision"
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "model_name",
+                    "displayName": "Champion"
+                  },
+                  {
+                    "fieldName": "test_rows",
+                    "displayName": "Test rows"
+                  },
+                  {
+                    "fieldName": "test_average_precision",
+                    "displayName": "Test AP"
+                  },
+                  {
+                    "fieldName": "baseline_average_precision",
+                    "displayName": "Baseline AP"
+                  },
+                  {
+                    "fieldName": "test_roc_auc",
+                    "displayName": "ROC-AUC"
+                  },
+                  {
+                    "fieldName": "benchmark_status",
+                    "displayName": "Benchmark"
+                  },
+                  {
+                    "fieldName": "release_status",
+                    "displayName": "Release status"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "engineering_source_quality",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality",
+                  "fields": [
+                    {
+                      "name": "source_system",
+                      "expression": "`source_system`"
+                    },
+                    {
+                      "name": "physical_records",
+                      "expression": "`physical_records`"
+                    },
+                    {
+                      "name": "accepted",
+                      "expression": "`accepted`"
+                    },
+                    {
+                      "name": "duplicates",
+                      "expression": "`duplicates`"
+                    },
+                    {
+                      "name": "quarantined",
+                      "expression": "`quarantined`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "showTitle": true,
+                "title": "Source reconciliation"
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "source_system",
+                    "displayName": "Source"
+                  },
+                  {
+                    "fieldName": "physical_records",
+                    "displayName": "Physical"
+                  },
+                  {
+                    "fieldName": "accepted",
+                    "displayName": "Accepted"
+                  },
+                  {
+                    "fieldName": "duplicates",
+                    "displayName": "Duplicate"
+                  },
+                  {
+                    "fieldName": "quarantined",
+                    "displayName": "Quarantine"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "engineering_drift_review",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "drift",
+                  "fields": [
+                    {
+                      "name": "feature",
+                      "expression": "`feature`"
+                    },
+                    {
+                      "name": "psi",
+                      "expression": "`psi`"
+                    },
+                    {
+                      "name": "reference_rows",
+                      "expression": "`reference_rows`"
+                    },
+                    {
+                      "name": "score_rows",
+                      "expression": "`score_rows`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    },
+                    {
+                      "name": "score_missing_rate",
+                      "expression": "`score_missing_rate`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "showTitle": true,
+                "title": "Exploratory distribution monitoring"
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "feature",
+                    "displayName": "Feature"
+                  },
+                  {
+                    "fieldName": "psi",
+                    "displayName": "PSI"
+                  },
+                  {
+                    "fieldName": "reference_rows",
+                    "displayName": "Reference rows"
+                  },
+                  {
+                    "fieldName": "score_rows",
+                    "displayName": "Score rows"
+                  },
+                  {
+                    "fieldName": "status",
+                    "displayName": "Status"
+                  },
+                  {
+                    "fieldName": "score_missing_rate",
+                    "displayName": "Missing rate"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 12,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # Synthetic next-month risk classifier — model card
 
+Earlier local prototype. See the [enterprise case study](../enterprise/docs/case_study.md) and [current release evidence](../enterprise/docs/acceptance.md) for the Databricks project.
+
 **Intended use:** demonstrate feature engineering, temporal validation and classification on simulated supplier histories. Not for real procurement decisions.
 
 **Target:** next calendar month's **high risk** label (score >= 70) based on *next-month* simulated operational metrics.

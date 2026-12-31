@@ -1,5 +1,7 @@
 # Five-minute honest demonstration
 
+Earlier local prototype. See the [enterprise case study](../enterprise/docs/case_study.md) and [current release evidence](../enterprise/docs/acceptance.md) for the Databricks project.
+
 **30 seconds — business problem:** “I built a synthetic-data portfolio prototype to prioritize suppliers by quality, delivery, and exposure risk.”
 
 **60 seconds — ingestion:** show ADF reference pipeline and describe expected orchestration. Explicitly state cloud configuration is not deployed.
@@ -12,4 +14,4 @@
 
 **60 seconds — reporting:** load sample CSVs in Power BI or show Streamlit; focus on which suppliers need investigation, not a claim that defects have been causally diagnosed.
 
-**If asked for Azure access:** “This repository is a reference implementation and local prototype, not an active cloud deployment. I can explain the configuration required for a production environment.”
+**If asked for Azure access:** “This Azure example is a reference implementation and local prototype, not an active cloud deployment. I can explain the configuration required for a production environment.”

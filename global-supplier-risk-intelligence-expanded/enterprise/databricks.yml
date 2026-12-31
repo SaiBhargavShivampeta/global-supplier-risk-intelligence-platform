@@ -1,0 +1,93 @@
+bundle:
+  name: supplier-risk-enterprise
+variables:
+  catalog:
+    default: workspace
+    description: Existing synthetic data catalog
+  snapshot_id:
+    default: ""
+    description: Explicit existing snapshot ID if multiple snapshots exist
+resources:
+  jobs:
+    enterprise_refresh:
+      name: Supplier Risk Enterprise - existing snapshot refresh
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: bronze
+          notebook_task:
+            notebook_path: ./notebooks/01_bronze_manifest_ingestion.py
+            base_parameters:
+              catalog: ${var.catalog}
+              snapshot_id: ${var.snapshot_id}
+          timeout_seconds: 3600
+          max_retries: 1
+        - task_key: silver
+          depends_on:
+            - task_key: bronze
+          notebook_task:
+            notebook_path: ./notebooks/02_silver_quality_gate.py
+            base_parameters:
+              catalog: ${var.catalog}
+          timeout_seconds: 3600
+        - task_key: integrity
+          depends_on:
+            - task_key: silver
+          notebook_task:
+            notebook_path: ./notebooks/03_silver_integrity_and_scd2.py
+            base_parameters:
+              catalog: ${var.catalog}
+          timeout_seconds: 3600
+        - task_key: gold
+          depends_on:
+            - task_key: integrity
+          notebook_task:
+            notebook_path: ./notebooks/04_gold_procurement_analytics.py
+            base_parameters:
+              catalog: ${var.catalog}
+          timeout_seconds: 3600
+        - task_key: features
+          depends_on:
+            - task_key: gold
+          notebook_task:
+            notebook_path: ./notebooks/05_point_in_time_features.py
+            base_parameters:
+              catalog: ${var.catalog}
+          timeout_seconds: 3600
+        - task_key: ml
+          depends_on:
+            - task_key: features
+          notebook_task:
+            notebook_path: ./notebooks/06_train_supplier_risk_models.py
+            base_parameters:
+              catalog: ${var.catalog}
+          timeout_seconds: 3600
+        - task_key: governance
+          depends_on:
+            - task_key: ml
+          notebook_task:
+            notebook_path: ./notebooks/07_model_governance.py
+            base_parameters:
+              catalog: ${var.catalog}
+          timeout_seconds: 3600
+        - task_key: control_tower
+          depends_on:
+            - task_key: governance
+          notebook_task:
+            notebook_path: ./notebooks/08_control_tower.py
+            base_parameters:
+              catalog: ${var.catalog}
+          timeout_seconds: 3600
+    incremental_logistics:
+      name: Supplier Risk Enterprise - incremental logistics
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: incremental_logistics
+          notebook_task:
+            notebook_path: ./notebooks/09_incremental_streaming_logistics.py
+            base_parameters:
+              catalog: ${var.catalog}
+          timeout_seconds: 3600
+          max_retries: 1
+targets:
+  dev:
+    default: true
